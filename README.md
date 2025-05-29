@@ -1,2 +1,2 @@
 # Diff-my-image
-Herramienta para comparar imágenes y obtener porcentaje de simiilitud.
+Herramienta para comparar imágenes y obtener porcentaje de similitud.
