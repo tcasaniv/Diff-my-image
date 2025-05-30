@@ -23,9 +23,12 @@ ALGORITHMS_MAP = {
 IMAGE_WIDTH = 300
 IMAGE_HEIGHT = 300
 
-PLACEHOLDER_IMG_A_COLOR = "https://fakeimg.pl/600x400/1e88e5/ffffff?text=Imagen+A+Original&font=noto&font_size=30"
-PLACEHOLDER_IMG_B_COLOR = "https://fakeimg.pl/600x400/43a047/ffffff?text=Imagen+B+Original&font=noto&font_size=30"
-PLACEHOLDER_PENDING = "https://fakeimg.pl/600x400/757575/ffffff?text=Imagen+de+diferencias+pendiente&font=noto&font_size=30"
+# PLACEHOLDER_IMG_A_COLOR = "https://fakeimg.pl/600x400/1e88e5/ffffff?text=Imagen+A+Original&font=noto&font_size=30"
+PLACEHOLDER_IMG_A_COLOR = "PLACEHOLDER_IMG_A_COLOR.png"
+# PLACEHOLDER_IMG_B_COLOR = "https://fakeimg.pl/600x400/43a047/ffffff?text=Imagen+B+Original&font=noto&font_size=30"
+PLACEHOLDER_IMG_B_COLOR = "PLACEHOLDER_IMG_B_COLOR.png"
+# PLACEHOLDER_PENDING = "https://fakeimg.pl/600x400/757575/ffffff?text=Imagen+de+diferencias+pendiente&font=noto&font_size=30"
+PLACEHOLDER_PENDING = "PLACEHOLDER_PENDING.png"
 
 img1_file_path = None
 img2_file_path = None
