@@ -11,7 +11,7 @@ matplotlib.use('Agg') # Backend no interactivo para matplotlib en Flet
 import matplotlib.pyplot as plt
 
 # --- Constantes y Configuración ---
-APP_TITLE = "Comparador de Imágenes"
+APP_TITLE = "Diff my image | Comparador de Imágenes"
 DEFAULT_ALGORITHM = "SSIM"
 ALGORITHMS_MAP = {
     "SSIM": ssim_metric,
