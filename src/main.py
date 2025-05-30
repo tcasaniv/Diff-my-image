@@ -9,6 +9,9 @@ from PIL import Image as PILImage
 import matplotlib
 matplotlib.use('Agg') # Backend no interactivo para matplotlib en Flet
 import matplotlib.pyplot as plt
+import os
+import platform
+import subprocess
 
 # --- Constantes y Configuración ---
 APP_TITLE = "Diff my image | Comparador de Imágenes"
@@ -19,6 +22,13 @@ ALGORITHMS_MAP = {
 }
 IMAGE_WIDTH = 300
 IMAGE_HEIGHT = 300
+
+PLACEHOLDER_IMG_A_COLOR = "https://fakeimg.pl/600x400/1e88e5/ffffff?text=Imagen+A+Original&font=noto&font_size=30"
+PLACEHOLDER_IMG_B_COLOR = "https://fakeimg.pl/600x400/43a047/ffffff?text=Imagen+B+Original&font=noto&font_size=30"
+PLACEHOLDER_PENDING = "https://fakeimg.pl/600x400/757575/ffffff?text=Imagen+de+diferencias+pendiente&font=noto&font_size=30"
+
+img1_file_path = None
+img2_file_path = None
 
 # --- Funciones de Lógica de Imagen ---
 
@@ -100,6 +110,24 @@ def generate_diff_image_display(img1_processed, img2_processed):
     buf.seek(0)
     return base64.b64encode(buf.getvalue()).decode("utf-8")
 
+def open_file_with_default_program(filepath):
+    try:
+        if not filepath or not os.path.exists(filepath):
+            print(f"No se puede abrir: '{filepath}'. No es un archivo válido o no existe.")
+            return False
+        
+        if platform.system() == 'Windows':
+            os.startfile(filepath)
+        elif platform.system() == 'Darwin':  # macOS
+            subprocess.call(('open', filepath))
+        elif platform.system() == 'Linux':
+            subprocess.call(('xdg-open', filepath))
+        else:
+            raise NotImplementedError(f"Plataforma no soportada: {platform.system()}")
+        return True
+    except Exception as e:
+        print(f"Error al abrir '{filepath}': {e}")
+        return False
 
 # --- Componentes de UI y Lógica de Flet ---
 
@@ -127,13 +155,16 @@ def main(page: ft.Page):
         if e.files:
             file_path = e.files[0].path
             try:
+                global img1_file_path, img2_file_path
                 img_array = skimage_io.imread(file_path)
                 if img_slot == 1:
+                    img1_file_path = file_path
                     img1_data_raw.current = img_array
                     img_view1.src_base64 = numpy_array_to_base64_for_display(img_array)
                     img1_data_processed.current = preprocess_image(img_array)
                     show_status("Imagen 1 cargada.", ft.Colors.GREEN)
                 elif img_slot == 2:
+                    img2_file_path = file_path
                     img2_data_raw.current = img_array
                     img_view2.src_base64 = numpy_array_to_base64_for_display(img_array)
                     # Preprocesar la imagen 2. No la redimensionamos aún.
@@ -174,10 +205,24 @@ def main(page: ft.Page):
     file_picker2 = ft.FilePicker(on_result=lambda e: on_image_picked(e, 2))
     page.overlay.extend([file_picker1, file_picker2]) # Necesario para FilePicker
 
+    def open_image_in_viewer(e, src_path: str):
+        if src_path and not src_path.startswith("http") and os.path.exists(src_path) and os.path.isfile(src_path):
+            if open_file_with_default_program(src_path):
+                print(f"Abriendo imagen: {os.path.basename(src_path)}")
+            else:
+                print(f"No se pudo abrir la imagen: {os.path.basename(src_path)}.")
+        elif src_path and src_path.startswith("http"):
+            print("No se puede abrir una URL directamente. Debe estar en local.")
+        else:
+            print("No hay imagen local para mostrar o es un placeholder.")
+
     # Vistas de Imagen
-    img_view1 = ft.Image(width=IMAGE_WIDTH, height=IMAGE_HEIGHT, fit=ft.ImageFit.CONTAIN)
-    img_view2 = ft.Image(width=IMAGE_WIDTH, height=IMAGE_HEIGHT, fit=ft.ImageFit.CONTAIN)
-    diff_img_view = ft.Image(width=IMAGE_WIDTH, height=IMAGE_HEIGHT, fit=ft.ImageFit.CONTAIN)
+    global img1_file_path, img2_file_path
+    img_view1 = ft.Image(src=PLACEHOLDER_IMG_A_COLOR, width=IMAGE_WIDTH, height=IMAGE_HEIGHT, fit=ft.ImageFit.CONTAIN)
+    img_view1_clickable = ft.GestureDetector(content=img_view1, on_tap=lambda e: open_image_in_viewer(e, img1_file_path))
+    img_view2 = ft.Image(src=PLACEHOLDER_IMG_B_COLOR, width=IMAGE_WIDTH, height=IMAGE_HEIGHT, fit=ft.ImageFit.CONTAIN)
+    img_view2_clickable = ft.GestureDetector(content=img_view2, on_tap=lambda e: open_image_in_viewer(e, img2_file_path))
+    diff_img_view = ft.Image(src=PLACEHOLDER_PENDING, width=IMAGE_WIDTH*2, height=IMAGE_HEIGHT*2, fit=ft.ImageFit.CONTAIN)
 
     # Controles
     btn_pick1 = ft.ElevatedButton("Seleccionar Imagen 1", icon=ft.Icons.UPLOAD_FILE, on_click=lambda _: file_picker1.pick_files(allow_multiple=False, allowed_extensions=["jpg", "jpeg", "png", "bmp", "gif"]))
@@ -256,12 +301,12 @@ def main(page: ft.Page):
                         ft.Column([
                             btn_pick1,
                             ft.Text("Imagen 1", weight=ft.FontWeight.BOLD),
-                            img_view1
+                            img_view1_clickable
                             ], horizontal_alignment=ft.CrossAxisAlignment.CENTER),
                         ft.Column([
                             btn_pick2,
                             ft.Text("Imagen 2", weight=ft.FontWeight.BOLD),
-                            img_view2
+                            img_view2_clickable
                             ], horizontal_alignment=ft.CrossAxisAlignment.CENTER),
                     ],
                     alignment=ft.MainAxisAlignment.SPACE_AROUND,

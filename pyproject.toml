@@ -12,7 +12,9 @@ dependencies = [
   "scikit-image",
   "Pillow",
   "numpy",
-  "matplotlib"
+  "matplotlib",
+  "platform",
+  "subprocess"
 ]
 
 [tool.flet]
