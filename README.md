@@ -1,16 +1,88 @@
 # Diff-my-image
 Herramienta para comparar imágenes y obtener porcentaje de similitud.
-## Run the app
+
+- [Diff-my-image](#diff-my-image)
+  - [Configuración entorno de desarrollo Python](#configuración-entorno-de-desarrollo-python)
+  - [Iniciar Diff-my-image con GUI (desarrollo)](#iniciar-diff-my-image-con-gui-desarrollo)
+  - [Alternativa para ejecutar la app](#alternativa-para-ejecutar-la-app)
+    - [uv](#uv)
+    - [Poetry](#poetry)
+  - [Crear la aplicación](#crear-la-aplicación)
+    - [Android](#android)
+    - [iOS](#ios)
+    - [macOS](#macos)
+    - [Linux](#linux)
+    - [Windows](#windows)
+
+
+## Configuración entorno de desarrollo Python
+
+<details open>
+<summary>De forma automática</summary>
+
+Puedes configurar el entorno e iniciar la aplicación de manera sencilla haciendo doble click en el script `flet_run_dev` con la extensión según tu sistema operativo.
+
+> `flet_run_dev.bat` para Windows.
+
+> `flet_run_dev.sh` para Linux y MacOS.
+
+</details>
+
+<details>
+<summary>De forma manual</summary>
+
+- Instalar python.
+- Crear entorno virtual:
+```sh
+python -m venv venv
+```
+
+Una vez creado, el entorno virtual debe activarse. En Windows, puedes hacerlo con:
+
+```pwsh
+venv\Scripts\activate
+```
+
+En sistemas Unix (macOS y Linux), usa:
+
+```sh
+source venv/bin/activate
+```
+
+Luego, se deben instalar las dependencias con:
+
+```sh
+pip install -r requirements.txt 
+```
+
+</details>
+
+## Iniciar Diff-my-image con GUI (desarrollo)
+
+Se puede iniciar la GUI con `Python` o con el comando `flet`:
+
+```sh
+# python src/main.py
+flet run
+```
+
+## Alternativa para ejecutar la app
+
+De manera alternativa a `venv` y al comando `flet` uno puede usar `uv` o `Poetry` para instalar dependencias y ejecutar la app.
+
+
+<details>
+<summary>Click para ver</summary>
 
 ### uv
 
-Run as a desktop app:
+Ejecutar como una aplicación de escritorio:
 
-```
+```a
 uv run flet run
 ```
 
-Run as a web app:
+Ejecutar como una aplicación web:
 
 ```
 uv run flet run --web
@@ -18,27 +90,32 @@ uv run flet run --web
 
 ### Poetry
 
-Install dependencies from `pyproject.toml`:
+Instalar dependencias de `pyproject.toml`:
 
 ```
 poetry install
 ```
 
-Run as a desktop app:
+Ejecutar como una aplicación de escritorio:
 
 ```
 poetry run flet run
 ```
 
-Run as a web app:
+Ejecutar como una aplicación web:
 
 ```
 poetry run flet run --web
 ```
 
-For more details on running the app, refer to the [Getting Started Guide](https://flet.dev/docs/getting-started/).
+Para más detalles sobre el funcionamiento de la aplicación, consulte la [Guía de introducción](https://flet.dev/docs/getting-started/).
 
-## Build the app
+<details＞
+
+## Crear la aplicación
+
+<details>
+<summary>Click para ver</summary>
 
 ### Android
 
@@ -46,7 +123,7 @@ For more details on running the app, refer to the [Getting Started Guide](https:
 flet build apk -v
 ```
 
-For more details on building and signing `.apk` or `.aab`, refer to the [Android Packaging Guide](https://flet.dev/docs/publish/android/).
+Para más detalles sobre la creación y firma de `.apk` o `.aab`, consulte la [Guía de Empaquetado de Android](https://flet.dev/docs/publish/android/).
 
 ### iOS
 
@@ -54,7 +131,7 @@ For more details on building and signing `.apk` or `.aab`, refer to the [Android
 flet build ipa -v
 ```
 
-For more details on building and signing `.ipa`, refer to the [iOS Packaging Guide](https://flet.dev/docs/publish/ios/).
+Para obtener más información sobre cómo crear y firmar `.ipa`, consulta la [Guía de empaquetado de iOS](https://flet.dev/docs/publish/ios/).
 
 ### macOS
 
@@ -62,7 +139,7 @@ For more details on building and signing `.ipa`, refer to the [iOS Packaging Gui
 flet build macos -v
 ```
 
-For more details on building macOS package, refer to the [macOS Packaging Guide](https://flet.dev/docs/publish/macos/).
+Para obtener más información sobre la creación de paquetes de macOS, consulte la [Guía de empaquetado de macOS](https://flet.dev/docs/publish/macos/).
 
 ### Linux
 
@@ -70,7 +147,7 @@ For more details on building macOS package, refer to the [macOS Packaging Guide]
 flet build linux -v
 ```
 
-For more details on building Linux package, refer to the [Linux Packaging Guide](https://flet.dev/docs/publish/linux/).
+Para más detalles sobre la creación de paquetes Linux, consulte la [Guía de Empaquetado Linux](https://flet.dev/docs/publish/linux/).
 
 ### Windows
 
@@ -78,4 +155,6 @@ For more details on building Linux package, refer to the [Linux Packaging Guide]
 flet build windows -v
 ```
 
-For more details on building Windows package, refer to the [Windows Packaging Guide](https://flet.dev/docs/publish/windows/).
+Para más detalles sobre la creación de paquetes Windows, consulte la [Guía de Empaquetado Windows](https://flet.dev/docs/publish/windows/).
+
+</details>
