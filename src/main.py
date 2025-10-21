@@ -40,8 +40,19 @@ def preprocess_image(image_array):
     if image_array is None:
         return None
     img = img_as_float(image_array)
-    if img.ndim == 3 and img.shape[2] in (3, 4): # RGB o RGBA
-        img = color.rgb2gray(img)
+
+    if img.ndim == 3: # Si la imagen tiene canales (es a color o con transparencia)
+        # Si tiene 4 canales (RGBA), la convertimos a RGB primero.
+        # Esto elimina el canal de transparencia.
+        if img.shape[2] == 4:
+            img = color.rgba2rgb(img)
+        
+        # Ahora, si la imagen es RGB (3 canales), la convertimos a escala de grises.
+        # Esta condición se cumple si la imagen original era RGB o si la acabamos de convertir de RGBA.
+        if img.shape[2] == 3:
+            img = color.rgb2gray(img)
+            
+    # Si la imagen ya era 2D (escala de grises), no se hace nada y se retorna directamente.
     return img
 
 def resize_image_if_needed(img_to_resize, reference_img_shape):
