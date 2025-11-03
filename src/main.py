@@ -88,7 +88,9 @@ def calculate_similarity(img1_processed, img2_processed, algorithm_name):
 def generate_diff_image_display(img1_processed, img2_processed, output_path=None):
     """Genera una imagen de diferencias visuales, la guarda y devuelve como base64 y su path."""
     if img1_processed is None or img2_processed is None:
-        return None
+        return None, None
+
+    h, w = img1_processed.shape[:2]
 
     # Opción 1: Diferencia absoluta simple
     # diff = np.abs(img1_processed - img2_processed)
@@ -98,9 +100,19 @@ def generate_diff_image_display(img1_processed, img2_processed, output_path=None
     # El SSIM devuelve el score y opcionalmente la imagen de diferencias (gradiente)
     # Aquí usaremos una visualización más directa de las diferencias con matplotlib
     
-    fig, ax = plt.subplots()
+    # Queremos que la imagen de salida tenga las mismas dimensiones en píxeles que la imagen original.
+    # Para ello, configuramos figsize en pulgadas y luego guardamos con un dpi que nos dé los píxeles deseados.
+    # Si queremos que 1 pulgada = 96 píxeles, entonces:
+    base_dpi = 96 # DPI base para el cálculo de figsize
+    fig_w_inches = w / (base_dpi/1.25)
+    fig_h_inches = h / base_dpi
+
+    fig, ax = plt.subplots(figsize=(fig_w_inches, fig_h_inches))
     # Calcular la diferencia absoluta y mostrarla con un colormap
     # Las diferencias serán más visibles si las normalizamos
+    ax.set_axis_off()
+    fig.subplots_adjust(left=0, right=1, top=1, bottom=0)
+
     diff = img1_processed - img2_processed
     # Normalizar para el colormap, ej. -1 a 1 o 0 a 1 si tomamos abs
     # Usaremos un colormap divergente para mostrar diferencias positivas y negativas
@@ -121,7 +133,7 @@ def generate_diff_image_display(img1_processed, img2_processed, output_path=None
 
     # Guardar en buffer para la UI
     buf = BytesIO()
-    plt.savefig(buf, format="png", bbox_inches='tight', pad_inches=0.1)
+    plt.savefig(buf, format="png", bbox_inches='tight', dpi=base_dpi) # Usar el mismo DPI para guardar
     buf.seek(0)
     base64_img = base64.b64encode(buf.getvalue()).decode("utf-8")
     
@@ -134,7 +146,7 @@ def generate_diff_image_display(img1_processed, img2_processed, output_path=None
             if not os.path.exists(directory):
                 os.makedirs(directory)
             
-            plt.savefig(output_path, format="png", bbox_inches='tight', pad_inches=0.1)
+            plt.savefig(output_path, format="png", bbox_inches='tight', dpi=base_dpi)
             saved_path = output_path
             print(f"Imagen de diferencias guardada en: {output_path}")
         except Exception as e:
@@ -251,11 +263,11 @@ def main(page: ft.Page):
 
     # Vistas de Imagen
     global img1_file_path, img2_file_path
-    img_view1 = ft.Image(src=PLACEHOLDER_IMG_A_COLOR, width=IMAGE_WIDTH, height=IMAGE_HEIGHT, fit=ft.ImageFit.CONTAIN)
+    img_view1 = ft.Image(src=PLACEHOLDER_IMG_A_COLOR, width=IMAGE_WIDTH, fit=ft.ImageFit.CONTAIN)
     img_view1_clickable = ft.GestureDetector(content=img_view1, on_tap=lambda e: open_image_in_viewer(e, img1_file_path))
-    img_view2 = ft.Image(src=PLACEHOLDER_IMG_B_COLOR, width=IMAGE_WIDTH, height=IMAGE_HEIGHT, fit=ft.ImageFit.CONTAIN)
+    img_view2 = ft.Image(src=PLACEHOLDER_IMG_B_COLOR, width=IMAGE_WIDTH, fit=ft.ImageFit.CONTAIN)
     img_view2_clickable = ft.GestureDetector(content=img_view2, on_tap=lambda e: open_image_in_viewer(e, img2_file_path))
-    diff_img_view = ft.Image(src=PLACEHOLDER_PENDING, width=IMAGE_WIDTH*2, height=IMAGE_HEIGHT*2, fit=ft.ImageFit.CONTAIN)
+    diff_img_view = ft.Image(src=PLACEHOLDER_PENDING, fit=ft.ImageFit.CONTAIN)
     diff_img_view_clickable = ft.GestureDetector(content=diff_img_view, on_tap=lambda e: open_image_in_viewer(e, diff_image_path))
 
     # Controles
