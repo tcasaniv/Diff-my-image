@@ -303,7 +303,8 @@ def main(page: ft.Page):
             
             # Definir el path de salida para la imagen de diferencias
             output_dir = os.path.dirname(img2_file_path) if img2_file_path else "."
-            diff_output_path = os.path.join(output_dir, "diff_image.png")
+            img2_name = os.path.splitext(os.path.basename(img2_file_path))[0] if img2_file_path else "untitled"
+            diff_output_path = os.path.join(output_dir, f"diff_{img2_name}.png")
 
             # Generar y mostrar imagen de diferencias
             diff_b64, saved_path = generate_diff_image_display(img1_proc, img2_proc_resized, diff_output_path)
