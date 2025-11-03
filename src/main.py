@@ -32,6 +32,7 @@ PLACEHOLDER_PENDING = "PLACEHOLDER_PENDING.png"
 
 img1_file_path = None
 img2_file_path = None
+diff_image_path = None
 
 # --- Funciones de Lógica de Imagen ---
 
@@ -84,8 +85,8 @@ def calculate_similarity(img1_processed, img2_processed, algorithm_name):
         return None, f"Error al calcular: {e}. Asegúrate de que las imágenes tengan dimensiones compatibles."
     return None, "Error desconocido durante el cálculo."
 
-def generate_diff_image_display(img1_processed, img2_processed):
-    """Genera una imagen de diferencias visuales y la devuelve como base64."""
+def generate_diff_image_display(img1_processed, img2_processed, output_path=None):
+    """Genera una imagen de diferencias visuales, la guarda y devuelve como base64 y su path."""
     if img1_processed is None or img2_processed is None:
         return None
 
@@ -118,11 +119,29 @@ def generate_diff_image_display(img1_processed, img2_processed):
     ax.axis('off') # Ocultar ejes
     fig.colorbar(cax) # Añadir barra de color
 
+    # Guardar en buffer para la UI
     buf = BytesIO()
     plt.savefig(buf, format="png", bbox_inches='tight', pad_inches=0.1)
-    plt.close(fig) # Cerrar la figura para liberar memoria
     buf.seek(0)
-    return base64.b64encode(buf.getvalue()).decode("utf-8")
+    base64_img = base64.b64encode(buf.getvalue()).decode("utf-8")
+    
+    # Guardar en archivo si se especifica un path
+    saved_path = None
+    if output_path:
+        try:
+            # Asegurarse de que el directorio existe
+            directory = os.path.dirname(output_path)
+            if not os.path.exists(directory):
+                os.makedirs(directory)
+            
+            plt.savefig(output_path, format="png", bbox_inches='tight', pad_inches=0.1)
+            saved_path = output_path
+            print(f"Imagen de diferencias guardada en: {output_path}")
+        except Exception as e:
+            print(f"Error al guardar la imagen de diferencias en '{output_path}': {e}")
+
+    plt.close(fig) # Cerrar la figura para liberar memoria
+    return base64_img, saved_path
 
 def open_file_with_default_program(filepath):
     try:
@@ -237,6 +256,7 @@ def main(page: ft.Page):
     img_view2 = ft.Image(src=PLACEHOLDER_IMG_B_COLOR, width=IMAGE_WIDTH, height=IMAGE_HEIGHT, fit=ft.ImageFit.CONTAIN)
     img_view2_clickable = ft.GestureDetector(content=img_view2, on_tap=lambda e: open_image_in_viewer(e, img2_file_path))
     diff_img_view = ft.Image(src=PLACEHOLDER_PENDING, width=IMAGE_WIDTH*2, height=IMAGE_HEIGHT*2, fit=ft.ImageFit.CONTAIN)
+    diff_img_view_clickable = ft.GestureDetector(content=diff_img_view, on_tap=lambda e: open_image_in_viewer(e, diff_image_path))
 
     # Controles
     btn_pick1 = ft.ElevatedButton("Seleccionar Imagen 1", icon=ft.Icons.UPLOAD_FILE, on_click=lambda _: file_picker1.pick_files(allow_multiple=False, allowed_extensions=["jpg", "jpeg", "png", "bmp", "gif"]))
@@ -281,8 +301,16 @@ def main(page: ft.Page):
             result_text.value = score_val
             show_status(score_msg, ft.Colors.GREEN)
             
+            # Definir el path de salida para la imagen de diferencias
+            output_dir = os.path.dirname(img2_file_path) if img2_file_path else "."
+            diff_output_path = os.path.join(output_dir, "diff_image.png")
+
             # Generar y mostrar imagen de diferencias
-            diff_b64 = generate_diff_image_display(img1_proc, img2_proc_resized)
+            diff_b64, saved_path = generate_diff_image_display(img1_proc, img2_proc_resized, diff_output_path)
+            
+            global diff_image_path
+            diff_image_path = saved_path
+
             if diff_b64:
                 diff_img_view.src_base64 = diff_b64
             else:
@@ -339,7 +367,7 @@ def main(page: ft.Page):
                 ),
                 ft.Divider(),
                 ft.Text("Imagen de Diferencias", size=18, weight=ft.FontWeight.BOLD),
-                ft.Container(content=diff_img_view, alignment=ft.alignment.center),
+                ft.Container(content=diff_img_view_clickable, alignment=ft.alignment.center),
                 status_text,
             ],
             alignment=ft.MainAxisAlignment.START,
