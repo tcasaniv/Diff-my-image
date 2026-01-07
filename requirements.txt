@@ -1,5 +1,5 @@
-scikit-image
-Pillow
-numpy
-matplotlib
-flet[all]
+scikit-image==0.26.0
+Pillow==12.1.0
+numpy==2.4.0
+matplotlib==3.10.8
+flet[all]==0.80.1

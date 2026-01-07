@@ -8,13 +8,11 @@ authors = [
     { name = "Terry Casani Valencia", email = "tcasaniv@gmail.com" }
 ]
 dependencies = [
-  "flet==0.28.3",
-  "scikit-image",
-  "Pillow",
-  "numpy",
-  "matplotlib",
-  "platform",
-  "subprocess"
+  "flet==0.80.1",
+  "scikit-image==0.26.0",
+  "Pillow==12.1.0",
+  "numpy==2.4.0",
+  "matplotlib==3.10.8"
 ]
 
 [tool.flet]
@@ -37,11 +35,11 @@ path = "src"
 
 [tool.uv]
 dev-dependencies = [
-    "flet[all]==0.28.3",
+    "flet[all]==0.80.1",
 ]
 
 [tool.poetry]
 package-mode = false
 
 [tool.poetry.group.dev.dependencies]
-flet = {extras = ["all"], version = "0.28.3"}
+flet = {extras = ["all"], version = "0.80.1"}

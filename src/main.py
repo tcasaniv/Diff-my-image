@@ -1,5 +1,6 @@
 import flet as ft
-from skimage import io as skimage_io, img_as_float, color, transform
+from skimage import io as skimage_io, color, transform
+from skimage.util import img_as_float
 from skimage.metrics import structural_similarity as ssim_metric
 from skimage.metrics import mean_squared_error as mse_metric
 import numpy as np
@@ -36,24 +37,18 @@ diff_image_path = None
 
 # --- Funciones de Lógica de Imagen ---
 
-def preprocess_image(image_array):
+def preprocess_image(image_array: np.ndarray) -> np.ndarray:
     """Convierte la imagen a escala de grises y float."""
-    if image_array is None:
-        return None
+    print("Iniciando preprocesamiento...")
+    if image_array is None: return None
     img = img_as_float(image_array)
 
-    if img.ndim == 3: # Si la imagen tiene canales (es a color o con transparencia)
-        # Si tiene 4 canales (RGBA), la convertimos a RGB primero.
-        # Esto elimina el canal de transparencia.
-        if img.shape[2] == 4:
-            img = color.rgba2rgb(img)
-        
-        # Ahora, si la imagen es RGB (3 canales), la convertimos a escala de grises.
-        # Esta condición se cumple si la imagen original era RGB o si la acabamos de convertir de RGBA.
-        if img.shape[2] == 3:
-            img = color.rgb2gray(img)
-            
-    # Si la imagen ya era 2D (escala de grises), no se hace nada y se retorna directamente.
+    if len(img.shape) == 2: return img
+    elif len(img.shape) == 3: # Si la imagen tiene canales (es a color o con transparencia)
+        canales = img.shape[2]
+        if canales == 4: img = color.rgba2rgb(img) # Si tiene 4 canales (RGBA), la convertimos a RGB primero. Esto elimina el canal de transparencia.
+        if len(img.shape) == 3 and canales == 3: img = color.rgb2gray(img) # Ahora, si la imagen es RGB (3 canales), la convertimos a escala de grises.
+        return img
     return img
 
 def resize_image_if_needed(img_to_resize, reference_img_shape):
@@ -143,7 +138,7 @@ def generate_diff_image_display(img1_processed, img2_processed, output_path=None
         try:
             # Asegurarse de que el directorio existe
             directory = os.path.dirname(output_path)
-            if not os.path.exists(directory):
+            if not os.path.exists(directory) and directory != '':
                 os.makedirs(directory)
             
             plt.savefig(output_path, format="png", bbox_inches='tight', dpi=base_dpi)
@@ -181,14 +176,15 @@ def main(page: ft.Page):
     page.vertical_alignment = ft.MainAxisAlignment.START
     page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
     page.theme_mode = ft.ThemeMode.LIGHT # O DARK
+    page.scroll = ft.ScrollMode.AUTO
 
-    # Almacenamiento de datos de imagen (NumPy arrays originales)
-    img1_data_raw = ft.Ref[np.ndarray]()
-    img2_data_raw = ft.Ref[np.ndarray]()
-    
-    # Almacenamiento de datos de imagen (NumPy arrays preprocesados para comparación)
-    img1_data_processed = ft.Ref[np.ndarray]()
-    img2_data_processed = ft.Ref[np.ndarray]()
+    # Estado de la aplicación para guardar los datos
+    app_state: dict = {
+        "img1_raw": None,
+        "img2_raw": None,
+        "img1_processed": None,
+        "img2_processed": None
+    }
 
 
     def show_status(message, color=ft.Colors.BLACK):
@@ -196,30 +192,35 @@ def main(page: ft.Page):
         status_text.color = color
         page.update()
 
-    def on_image_picked(e: ft.FilePickerResultEvent, img_slot: int):
-        if e.files:
-            file_path = e.files[0].path
+    async def on_image_picked(files, img_slot: int):
+        if files and len(files) > 0:
+            file_path = files[0].path
             try:
                 global img1_file_path, img2_file_path
                 img_array = skimage_io.imread(file_path)
+
+                print(f"Procesando imagen {img_slot} 1 desde: {file_path}")
+                processed_array = preprocess_image(img_array)
                 if img_slot == 1:
                     img1_file_path = file_path
-                    img1_data_raw.current = img_array
-                    img_view1.src_base64 = numpy_array_to_base64_for_display(img_array)
-                    img1_data_processed.current = preprocess_image(img_array)
+                    app_state["img1_raw"] = img_array
+                    app_state["img1_processed"] = processed_array
+
+                    img_view1.src = numpy_array_to_base64_for_display(img_array)
                     show_status("Imagen 1 cargada.", ft.Colors.GREEN)
+                    print(f"DEBUG: Guardado img1. Shape: {processed_array.shape}")
                 elif img_slot == 2:
                     img2_file_path = file_path
-                    img2_data_raw.current = img_array
-                    img_view2.src_base64 = numpy_array_to_base64_for_display(img_array)
-                    # Preprocesar la imagen 2. No la redimensionamos aún.
-                    img2_data_processed.current = preprocess_image(img_array)
+                    app_state["img2_raw"] = img_array
+                    app_state["img2_processed"] = processed_array
+
+                    img_view2.src = numpy_array_to_base64_for_display(img_array)
                     show_status("Imagen 2 cargada.", ft.Colors.GREEN)
+                    print(f"DEBUG: Guardado img2. Shape: {processed_array.shape}")
                 
                 # Limpiar resultados anteriores si se carga una nueva imagen
                 result_text.value = ""
-                diff_img_view.src_base64 = ""
-
+                diff_img_view.src = PLACEHOLDER_PENDING
             except Exception as ex:
                 show_status(f"Error al cargar imagen {img_slot}: {ex}", ft.Colors.RED)
         else:
@@ -246,11 +247,14 @@ def main(page: ft.Page):
         return base64.b64encode(buffered.getvalue()).decode("utf-8")
 
     # FilePickers
-    file_picker1 = ft.FilePicker(on_result=lambda e: on_image_picked(e, 1))
-    file_picker2 = ft.FilePicker(on_result=lambda e: on_image_picked(e, 2))
-    page.overlay.extend([file_picker1, file_picker2]) # Necesario para FilePicker
+    async def file_picker1(e):
+        files = await ft.FilePicker().pick_files(allow_multiple=False, allowed_extensions=["jpg", "jpeg", "png", "bmp"])
+        await on_image_picked(files, 1)
+    async def file_picker2(e):
+        files = await ft.FilePicker().pick_files(allow_multiple=False, allowed_extensions=["jpg", "jpeg", "png", "bmp"])
+        await on_image_picked(files, 2)
 
-    def open_image_in_viewer(e, src_path: str):
+    def open_image_in_viewer(e, src_path):
         if src_path and not src_path.startswith("http") and os.path.exists(src_path) and os.path.isfile(src_path):
             if open_file_with_default_program(src_path):
                 print(f"Abriendo imagen: {os.path.basename(src_path)}")
@@ -263,16 +267,16 @@ def main(page: ft.Page):
 
     # Vistas de Imagen
     global img1_file_path, img2_file_path
-    img_view1 = ft.Image(src=PLACEHOLDER_IMG_A_COLOR, width=IMAGE_WIDTH, fit=ft.ImageFit.CONTAIN)
+    img_view1 = ft.Image(src=PLACEHOLDER_IMG_A_COLOR, width=IMAGE_WIDTH, fit=ft.BoxFit.CONTAIN)
     img_view1_clickable = ft.GestureDetector(content=img_view1, on_tap=lambda e: open_image_in_viewer(e, img1_file_path))
-    img_view2 = ft.Image(src=PLACEHOLDER_IMG_B_COLOR, width=IMAGE_WIDTH, fit=ft.ImageFit.CONTAIN)
+    img_view2 = ft.Image(src=PLACEHOLDER_IMG_B_COLOR, width=IMAGE_WIDTH, fit=ft.BoxFit.CONTAIN)
     img_view2_clickable = ft.GestureDetector(content=img_view2, on_tap=lambda e: open_image_in_viewer(e, img2_file_path))
-    diff_img_view = ft.Image(src=PLACEHOLDER_PENDING, fit=ft.ImageFit.CONTAIN)
+    diff_img_view = ft.Image(src=PLACEHOLDER_PENDING, fit=ft.BoxFit.CONTAIN)
     diff_img_view_clickable = ft.GestureDetector(content=diff_img_view, on_tap=lambda e: open_image_in_viewer(e, diff_image_path))
 
     # Controles
-    btn_pick1 = ft.ElevatedButton("Seleccionar Imagen 1", icon=ft.Icons.UPLOAD_FILE, on_click=lambda _: file_picker1.pick_files(allow_multiple=False, allowed_extensions=["jpg", "jpeg", "png", "bmp", "gif"]))
-    btn_pick2 = ft.ElevatedButton("Seleccionar Imagen 2", icon=ft.Icons.UPLOAD_FILE, on_click=lambda _: file_picker2.pick_files(allow_multiple=False, allowed_extensions=["jpg", "jpeg", "png", "bmp", "gif"]))
+    btn_pick1 = ft.Button("Seleccionar Imagen 1", icon=ft.Icons.UPLOAD_FILE, on_click=file_picker1)
+    btn_pick2 = ft.Button("Seleccionar Imagen 2", icon=ft.Icons.UPLOAD_FILE, on_click=file_picker2)
     
     algo_dropdown = ft.Dropdown(
         label="Algoritmo de Comparación",
@@ -285,15 +289,12 @@ def main(page: ft.Page):
     status_text = ft.Text("")
 
     def compare_images_action(e):
-        if img1_data_processed.current is None or img2_data_processed.current is None:
+        img1_proc = app_state["img1_processed"]
+        img2_proc = app_state["img2_processed"]
+        if img1_proc is None or img2_proc is None:
+            print("Estado actual del app_state:", app_state)
             show_status("Por favor, carga ambas imágenes antes de comparar.", ft.Colors.RED)
-            result_text.value = ""
-            diff_img_view.src_base64 = ""
-            page.update()
             return
-
-        img1_proc = img1_data_processed.current
-        img2_proc = img2_data_processed.current # Aún no redimensionada
         
         # Redimensionar la imagen 2 para que coincida con la imagen 1 SI ES NECESARIO
         # Esto es importante para la mayoría de los algoritmos de comparación.
@@ -325,21 +326,21 @@ def main(page: ft.Page):
             diff_image_path = saved_path
 
             if diff_b64:
-                diff_img_view.src_base64 = diff_b64
+                diff_img_view.src = diff_b64
             else:
-                diff_img_view.src_base64 = "" # Limpiar si falla
+                diff_img_view.src = PLACEHOLDER_PENDING # Limpiar si falla
                 show_status(f"{score_msg}. No se pudo generar imagen de diferencias.", ft.Colors.ORANGE)
         else:
             result_text.value = ""
-            diff_img_view.src_base64 = ""
+            diff_img_view.src = PLACEHOLDER_PENDING
             show_status(score_msg, ft.Colors.RED) # score_msg ya contiene el error
         page.update()
 
-    compare_button = ft.ElevatedButton("Comparar Imágenes", icon=ft.Icons.COMPARE, on_click=compare_images_action)
+    compare_button = ft.Button("Comparar Imágenes", icon=ft.Icons.COMPARE, on_click=compare_images_action)
 
-    def copy_result_action(e):
+    async def copy_result_action(e):
         if result_text.value:
-            page.set_clipboard(result_text.value)
+            await ft.Clipboard().set(result_text.value)
             show_status(f"Resultado '{result_text.value}' copiado al portapapeles.", ft.Colors.BLUE)
         else:
             show_status("No hay resultado para copiar.", ft.Colors.ORANGE)
@@ -380,17 +381,14 @@ def main(page: ft.Page):
                 ),
                 ft.Divider(),
                 ft.Text("Imagen de Diferencias", size=18, weight=ft.FontWeight.BOLD),
-                ft.Container(content=diff_img_view_clickable, alignment=ft.alignment.center),
+                ft.Container(content=diff_img_view_clickable, alignment=ft.Alignment.CENTER),
                 status_text,
             ],
             alignment=ft.MainAxisAlignment.START,
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=15,
-            scroll=ft.ScrollMode.AUTO # Para que sea scrollable si el contenido es muy largo
         )
     )
-    page.scroll = "always"
-    page.update()
 
 if __name__ == "__main__":
-    ft.app(target=main)
+    ft.run(main)
