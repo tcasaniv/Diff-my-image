@@ -14,6 +14,8 @@ import os
 import platform
 import subprocess
 
+VERSION_APP="v1.1.0"
+
 # --- Constantes y Configuración ---
 APP_TITLE = "Diff my image | Comparador de Imágenes"
 DEFAULT_ALGORITHM = "SSIM"
@@ -265,6 +267,68 @@ def main(page: ft.Page):
         else:
             print("No hay imagen local para mostrar o es un placeholder.")
 
+    def show_alert_dialog(title_text, content_text):
+        dialog = ft.AlertDialog(
+            title=ft.Text(title_text),
+            content=ft.Text(content_text),
+            actions=[ft.TextButton("Cerrar", on_click=lambda _: close_dialog(dialog))],
+            actions_alignment=ft.MainAxisAlignment.END,
+        )
+        page.show_dialog(dialog)
+        page.update()
+
+    def close_dialog(dialog_instance):
+        dialog_instance.open = False
+        page.update()
+
+    def show_about_mse_dialog(e):
+        show_alert_dialog(
+            "Sobre MSE (Mean Squared Error)",
+            "MSE es un método para medir el error promedio al cuadrado entre dos imágenes.\n\n"
+            "Este programa utiliza MSE para comparar imágenes y calcular una medida de diferencia entre ellas."
+        )
+
+    def show_about_ssim_dialog(e):
+        show_alert_dialog(
+            "Sobre SSIM (Structural Similarity Index)",
+            "SSIM es un método para medir la similitud estructural entre dos imágenes.\n\n"
+            "Este programa utiliza SSIM para comparar imágenes y calcular una medida de similitud entre ellas."
+        )
+
+    def show_about_app_dialog(e):
+        about_app_dialog = ft.AlertDialog(
+            title=ft.Text(f"Acerca de {APP_TITLE}"),
+            content=ft.Column(
+                [
+                    ft.Row([ft.Image(src="icon.png", width=100, height=100, fit=ft.BoxFit.CONTAIN, border_radius=10),
+                    ft.Column([ft.Text(f"Versión: {VERSION_APP}"),
+                    ft.Text("Aplicación para comparar imágenes usando varios algoritmos de similitud."),
+                    ft.Text("Desarrollado con Flet y Python.")])],wrap=True),
+                    ft.Text("\nEsta aplicación permite a los usuarios cargar dos imágenes, seleccionar un algoritmo de comparación (SSIM o MSE), y ver tanto el resultado numérico como una imagen visual de las diferencias entre las dos imágenes cargadas.")
+                ], tight=True, spacing=5
+            ),
+            actions=[ft.TextButton("Cerrar", on_click=lambda _: close_dialog(about_app_dialog))],
+            actions_alignment=ft.MainAxisAlignment.END,
+        )
+        page.show_dialog(about_app_dialog)
+        page.update()
+
+    app_bar = ft.AppBar(
+            title=ft.Text(f"{APP_TITLE}", size=24, weight=ft.FontWeight.BOLD),
+            center_title=False,
+            bgcolor=ft.Colors.with_opacity(0.05, ft.Colors.SURFACE),
+            actions=[
+                ft.PopupMenuButton(
+                    items=[
+                        ft.PopupMenuItem(content=ft.Text("Sobre SSIM"), on_click=show_about_ssim_dialog),
+                        ft.PopupMenuItem(content=ft.Text("Sobre MSE"), on_click=show_about_mse_dialog),
+                        ft.PopupMenuItem(content=ft.Text("Acerca de..."), on_click=show_about_app_dialog)
+                    ]
+                )
+            ]
+        )
+    page.appbar = app_bar
+
     # Vistas de Imagen
     global img1_file_path, img2_file_path
     img_view1 = ft.Image(src=PLACEHOLDER_IMG_A_COLOR, width=IMAGE_WIDTH, fit=ft.BoxFit.CONTAIN)
@@ -351,7 +415,6 @@ def main(page: ft.Page):
     page.add(
         ft.Column(
             [
-                ft.Text(APP_TITLE, size=24, weight=ft.FontWeight.BOLD),
                 ft.Row(
                     [
                         ft.Column([
