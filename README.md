@@ -1,5 +1,5 @@
 # Diff-my-image
-Herramienta para comparar imágenes y obtener porcentaje de similitud.
+Herramienta de software con interfaz gráfica para comparar imágenes y obtener porcentaje de similitud.
 
 - [Diff-my-image](#diff-my-image)
   - [Configuración entorno de desarrollo Python](#configuración-entorno-de-desarrollo-python)
