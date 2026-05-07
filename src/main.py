@@ -13,6 +13,8 @@ import matplotlib.pyplot as plt
 import os
 import platform
 import subprocess
+import json
+from datetime import datetime
 
 VERSION_APP="v1.1.0"
 
@@ -25,6 +27,7 @@ ALGORITHMS_MAP = {
 }
 IMAGE_WIDTH = 300
 IMAGE_HEIGHT = 300
+HISTORY_FILE = "history.json"
 
 # PLACEHOLDER_IMG_A_COLOR = "https://fakeimg.pl/600x400/1e88e5/ffffff?text=Imagen+A+Original&font=noto&font_size=30"
 PLACEHOLDER_IMG_A_COLOR = "PLACEHOLDER_IMG_A_COLOR.png"
@@ -171,6 +174,46 @@ def open_file_with_default_program(filepath):
         print(f"Error al abrir '{filepath}': {e}")
         return False
 
+# --- Funciones de Historial ---
+
+def load_history():
+    if os.path.exists(HISTORY_FILE):
+        try:
+            with open(HISTORY_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception as e:
+            print(f"Error al cargar historial: {e}")
+            return []
+    return []
+
+def save_history(history):
+    try:
+        with open(HISTORY_FILE, "w", encoding="utf-8") as f:
+            json.dump(history, f, indent=4, ensure_ascii=False)
+    except Exception as e:
+        print(f"Error al guardar historial: {e}")
+
+def add_to_history(algorithm, result, img1_path, img2_path, diff_path):
+    history = load_history()
+    new_entry = {
+        "datetime": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "algorithm": algorithm,
+        "result": result,
+        "img1": img1_path,
+        "img2": img2_path,
+        "diff": diff_path
+    }
+    history.insert(0, new_entry) # Agregar al inicio
+    save_history(history)
+
+def delete_from_history(index):
+    history = load_history()
+    if 0 <= index < len(history):
+        history.pop(index)
+        save_history(history)
+        return True
+    return False
+
 # --- Componentes de UI y Lógica de Flet ---
 
 def main(page: ft.Page):
@@ -313,6 +356,58 @@ def main(page: ft.Page):
         page.show_dialog(about_app_dialog)
         page.update()
 
+    def show_history_dialog(e):
+        def refresh_history_table():
+            history = load_history()
+            rows = []
+            for i, entry in enumerate(history):
+                rows.append(
+                    ft.DataRow(
+                        cells=[
+                            ft.DataCell(ft.Text(entry["datetime"])),
+                            ft.DataCell(ft.Text(entry["algorithm"])),
+                            ft.DataCell(ft.Text(entry["result"])),
+                            ft.DataCell(
+                                ft.Row(
+                                    [
+                                        ft.IconButton(ft.Icons.IMAGE_OUTLINED, tooltip="Imagen 1", on_click=lambda e, path=entry["img1"]: open_image_in_viewer(e, path)),
+                                        ft.IconButton(ft.Icons.IMAGE_OUTLINED, tooltip="Imagen 2", on_click=lambda e, path=entry["img2"]: open_image_in_viewer(e, path)),
+                                        ft.IconButton(ft.Icons.DIFFERENCE, tooltip="Diferencias", on_click=lambda e, path=entry["diff"]: open_image_in_viewer(e, path)),
+                                        ft.IconButton(ft.Icons.DELETE_OUTLINE, icon_color=ft.Colors.RED, tooltip="Eliminar", on_click=lambda e, idx=i: delete_entry(idx)),
+                                    ],
+                                    spacing=0,
+                                )
+                            ),
+                        ]
+                    )
+                )
+            history_table.rows = rows
+            page.update()
+
+        def delete_entry(idx):
+            if delete_from_history(idx):
+                refresh_history_table()
+
+        history_table = ft.DataTable(
+            columns=[
+                ft.DataColumn(ft.Text("Fecha y Hora")),
+                ft.DataColumn(ft.Text("Algoritmo")),
+                ft.DataColumn(ft.Text("Resultado")),
+                ft.DataColumn(ft.Text("Acciones")),
+            ],
+            rows=[],
+        )
+
+        history_dialog = ft.AlertDialog(
+            title=ft.Text("Historial de Comparaciones"),
+            content=ft.Column([history_table], scroll=ft.ScrollMode.AUTO, tight=True),
+            actions=[ft.TextButton("Cerrar", on_click=lambda _: close_dialog(history_dialog))],
+            actions_alignment=ft.MainAxisAlignment.END,
+        )
+        
+        page.show_dialog(history_dialog)
+        refresh_history_table()
+
     app_bar = ft.AppBar(
             title=ft.Text(f"{APP_TITLE}", size=24, weight=ft.FontWeight.BOLD),
             center_title=False,
@@ -320,6 +415,7 @@ def main(page: ft.Page):
             actions=[
                 ft.PopupMenuButton(
                     items=[
+                        ft.PopupMenuItem(content=ft.Text("Historial"), on_click=show_history_dialog),
                         ft.PopupMenuItem(content=ft.Text("Sobre SSIM"), on_click=show_about_ssim_dialog),
                         ft.PopupMenuItem(content=ft.Text("Sobre MSE"), on_click=show_about_mse_dialog),
                         ft.PopupMenuItem(content=ft.Text("Acerca de..."), on_click=show_about_app_dialog)
@@ -391,6 +487,8 @@ def main(page: ft.Page):
 
             if diff_b64:
                 diff_img_view.src = diff_b64
+                # Registrar en el historial
+                add_to_history(selected_algorithm, score_val, img1_file_path, img2_file_path, diff_image_path)
             else:
                 diff_img_view.src = PLACEHOLDER_PENDING # Limpiar si falla
                 show_status(f"{score_msg}. No se pudo generar imagen de diferencias.", ft.Colors.ORANGE)
