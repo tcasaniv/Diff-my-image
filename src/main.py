@@ -14,6 +14,8 @@ import os
 import platform
 import subprocess
 import json
+import csv
+import io
 from datetime import datetime
 
 VERSION_APP="v1.1.0"
@@ -357,10 +359,38 @@ def main(page: ft.Page):
         page.update()
 
     def show_history_dialog(e):
+        # Estado local para el diálogo de historial
+        current_history = load_history()
+        search_query = ""
+        sort_column_index = None
+        sort_ascending = True
+
+        def get_filtered_and_sorted_history():
+            # 1. Filtrar
+            filtered = [
+                entry for entry in current_history
+                if search_query.lower() in entry["datetime"].lower()
+                or search_query.lower() in entry["algorithm"].lower()
+                or search_query.lower() in str(entry["result"]).lower()
+            ]
+            
+            # 2. Ordenar
+            if sort_column_index is not None:
+                cols = ["datetime", "algorithm", "result"]
+                if sort_column_index < len(cols):
+                    col_name = cols[sort_column_index]
+                    # Intentar convertir a float para el resultado si es posible
+                    if col_name == "result":
+                        filtered.sort(key=lambda x: float(x[col_name]), reverse=not sort_ascending)
+                    else:
+                        filtered.sort(key=lambda x: x[col_name].lower(), reverse=not sort_ascending)
+            
+            return filtered
+
         def refresh_history_table():
-            history = load_history()
+            display_history = get_filtered_and_sorted_history()
             rows = []
-            for i, entry in enumerate(history):
+            for entry in display_history:
                 rows.append(
                     ft.DataRow(
                         cells=[
@@ -373,7 +403,7 @@ def main(page: ft.Page):
                                         ft.IconButton(ft.Icons.IMAGE_OUTLINED, tooltip="Imagen 1", on_click=lambda e, path=entry["img1"]: open_image_in_viewer(e, path)),
                                         ft.IconButton(ft.Icons.IMAGE_OUTLINED, tooltip="Imagen 2", on_click=lambda e, path=entry["img2"]: open_image_in_viewer(e, path)),
                                         ft.IconButton(ft.Icons.DIFFERENCE, tooltip="Diferencias", on_click=lambda e, path=entry["diff"]: open_image_in_viewer(e, path)),
-                                        ft.IconButton(ft.Icons.DELETE_OUTLINE, icon_color=ft.Colors.RED, tooltip="Eliminar", on_click=lambda e, idx=i: delete_entry(idx)),
+                                        ft.IconButton(ft.Icons.DELETE_OUTLINE, icon_color=ft.Colors.RED, tooltip="Eliminar", on_click=lambda e, ent=entry: delete_entry(ent)),
                                     ],
                                     spacing=0,
                                 )
@@ -384,15 +414,81 @@ def main(page: ft.Page):
             history_table.rows = rows
             page.update()
 
-        def delete_entry(idx):
-            if delete_from_history(idx):
+        def delete_entry(entry_to_delete):
+            if entry_to_delete in current_history:
+                current_history.remove(entry_to_delete)
+                save_history(current_history)
                 refresh_history_table()
+
+        def on_search_change(e):
+            nonlocal search_query
+            search_query = e.control.value
+            refresh_history_table()
+
+        def on_sort(e):
+            nonlocal sort_column_index, sort_ascending
+            sort_column_index = e.column_index
+            sort_ascending = e.ascending
+            history_table.sort_column_index = sort_column_index
+            history_table.sort_ascending = sort_ascending
+            refresh_history_table()
+
+        async def export_csv(e):
+            data = get_filtered_and_sorted_history()
+            if not data:
+                show_status("No hay datos para exportar.", ft.Colors.ORANGE)
+                return
+            
+            output = io.StringIO()
+            writer = csv.writer(output)
+            writer.writerow(["Fecha y Hora", "Algoritmo", "Resultado", "Ruta Imagen 1", "Ruta Imagen 2", "Ruta Diferencias"])
+            for entry in data:
+                writer.writerow([
+                    entry.get("datetime", ""),
+                    entry.get("algorithm", ""),
+                    entry.get("result", ""),
+                    entry.get("img1", ""),
+                    entry.get("img2", ""),
+                    entry.get("diff", "")
+                ])
+            
+            await ft.Clipboard().set(output.getvalue())
+            show_status("Historial exportado como CSV al portapapeles.", ft.Colors.GREEN)
+
+        async def export_markdown(e):
+            data = get_filtered_and_sorted_history()
+            if not data:
+                show_status("No hay datos para exportar.", ft.Colors.ORANGE)
+                return
+            
+            md_content = "| Fecha y Hora | Algoritmo | Resultado |\n"
+            md_content += "| --- | --- | --- |\n"
+            for entry in data:
+                md_content += f"| {entry.get('datetime', '')} | {entry.get('algorithm', '')} | {entry.get('result', '')} |\n"
+            
+            await ft.Clipboard().set(md_content)
+            show_status("Historial exportado como Markdown al portapapeles.", ft.Colors.GREEN)
+
+        search_field = ft.TextField(
+            label="Buscar por fecha, algoritmo o resultado...",
+            prefix_icon=ft.Icons.SEARCH,
+            on_change=on_search_change,
+            expand=True
+        )
+
+        export_buttons = ft.Row(
+            [
+                ft.ElevatedButton("Exportar CSV", icon=ft.Icons.DESCRIPTION, on_click=export_csv),
+                ft.ElevatedButton("Exportar Markdown", icon=ft.Icons.TABLE_CHART, on_click=export_markdown),
+            ],
+            alignment=ft.MainAxisAlignment.START,
+        )
 
         history_table = ft.DataTable(
             columns=[
-                ft.DataColumn(ft.Text("Fecha y Hora")),
-                ft.DataColumn(ft.Text("Algoritmo")),
-                ft.DataColumn(ft.Text("Resultado")),
+                ft.DataColumn(ft.Text("Fecha y Hora"), on_sort=on_sort),
+                ft.DataColumn(ft.Text("Algoritmo"), on_sort=on_sort),
+                ft.DataColumn(ft.Text("Resultado"), on_sort=on_sort, numeric=True),
                 ft.DataColumn(ft.Text("Acciones")),
             ],
             rows=[],
@@ -400,7 +496,17 @@ def main(page: ft.Page):
 
         history_dialog = ft.AlertDialog(
             title=ft.Text("Historial de Comparaciones"),
-            content=ft.Column([history_table], scroll=ft.ScrollMode.AUTO, tight=True),
+            content=ft.Column(
+                [
+                    ft.Row([search_field]),
+                    export_buttons,
+                    ft.Divider(),
+                    history_table
+                ],
+                scroll=ft.ScrollMode.AUTO,
+                tight=True,
+                width=800
+            ),
             actions=[ft.TextButton("Cerrar", on_click=lambda _: close_dialog(history_dialog))],
             actions_alignment=ft.MainAxisAlignment.END,
         )
