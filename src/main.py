@@ -84,7 +84,7 @@ def calculate_similarity(img1_processed, img2_processed, algorithm_name):
             # MSE: más bajo es más similar (0 es idéntico)
             return f"{score:.4f}", f"Error Cuadrático Medio (MSE): {score:.4f}"
     except ValueError as e:
-        return None, f"Error al calcular: {e}. Asegúrate de que las imágenes tengan dimensiones compatibles."
+        return None, f"Error al calcular: {e}. Asegúrate de que las imágenes tengan dimensiones compatibles. (Shapes: Img1={img1_processed.shape}, Img2={img2_processed.shape})"
     return None, "Error desconocido durante el cálculo."
 
 def generate_diff_image_display(img1_processed, img2_processed, output_path=None):
@@ -245,6 +245,11 @@ def main(page: ft.Page):
             try:
                 global img1_file_path, img2_file_path
                 img_array = skimage_io.imread(file_path)
+                
+                # Obtener dimensiones
+                h, w = img_array.shape[:2]
+                c = img_array.shape[2] if len(img_array.shape) > 2 else 1
+                dims_str = f"Dimensiones: {w}x{h} ({c} canales)"
 
                 print(f"Procesando imagen {img_slot} 1 desde: {file_path}")
                 processed_array = preprocess_image(img_array)
@@ -254,7 +259,8 @@ def main(page: ft.Page):
                     app_state["img1_processed"] = processed_array
 
                     img_view1.src = numpy_array_to_base64_for_display(img_array)
-                    show_status("Imagen 1 cargada.", ft.Colors.GREEN)
+                    img1_dims_text.value = dims_str
+                    show_status(f"Imagen 1 cargada. {dims_str}", ft.Colors.GREEN)
                     print(f"DEBUG: Guardado img1. Shape: {processed_array.shape}")
                 elif img_slot == 2:
                     img2_file_path = file_path
@@ -262,7 +268,8 @@ def main(page: ft.Page):
                     app_state["img2_processed"] = processed_array
 
                     img_view2.src = numpy_array_to_base64_for_display(img_array)
-                    show_status("Imagen 2 cargada.", ft.Colors.GREEN)
+                    img2_dims_text.value = dims_str
+                    show_status(f"Imagen 2 cargada. {dims_str}", ft.Colors.GREEN)
                     print(f"DEBUG: Guardado img2. Shape: {processed_array.shape}")
                 
                 # Limpiar resultados anteriores si se carga una nueva imagen
@@ -534,8 +541,11 @@ def main(page: ft.Page):
     # Vistas de Imagen
     global img1_file_path, img2_file_path
     img_view1 = ft.Image(src=PLACEHOLDER_IMG_A_COLOR, width=IMAGE_WIDTH, fit=ft.BoxFit.CONTAIN)
+    img1_dims_text = ft.Text("", size=12, italic=True)
     img_view1_clickable = ft.GestureDetector(content=img_view1, on_tap=lambda e: open_image_in_viewer(e, img1_file_path))
+    
     img_view2 = ft.Image(src=PLACEHOLDER_IMG_B_COLOR, width=IMAGE_WIDTH, fit=ft.BoxFit.CONTAIN)
+    img2_dims_text = ft.Text("", size=12, italic=True)
     img_view2_clickable = ft.GestureDetector(content=img_view2, on_tap=lambda e: open_image_in_viewer(e, img2_file_path))
     diff_img_view = ft.Image(src=PLACEHOLDER_PENDING, fit=ft.BoxFit.CONTAIN)
     diff_img_view_clickable = ft.GestureDetector(content=diff_img_view, on_tap=lambda e: open_image_in_viewer(e, diff_image_path))
@@ -624,12 +634,14 @@ def main(page: ft.Page):
                         ft.Column([
                             btn_pick1,
                             ft.Text("Imagen 1", weight=ft.FontWeight.BOLD),
-                            img_view1_clickable
+                            img_view1_clickable,
+                            img1_dims_text
                             ], horizontal_alignment=ft.CrossAxisAlignment.CENTER),
                         ft.Column([
                             btn_pick2,
                             ft.Text("Imagen 2", weight=ft.FontWeight.BOLD),
-                            img_view2_clickable
+                            img_view2_clickable,
+                            img2_dims_text
                             ], horizontal_alignment=ft.CrossAxisAlignment.CENTER),
                     ],
                     alignment=ft.MainAxisAlignment.SPACE_AROUND,
