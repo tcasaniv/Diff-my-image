@@ -45,24 +45,42 @@ diff_image_path = None
 # --- Funciones de Lógica de Imagen ---
 
 def preprocess_image(image_array: np.ndarray) -> np.ndarray:
-    """Convierte la imagen a escala de grises y float."""
+    """Convierte la imagen a float y escala de grises (1 canal) inmediatamente al cargar."""
     print("Iniciando preprocesamiento...")
     if image_array is None: return None
     img = img_as_float(image_array)
 
-    if len(img.shape) == 2: return img
-    elif len(img.shape) == 3: # Si la imagen tiene canales (es a color o con transparencia)
+    if len(img.shape) == 3:
         canales = img.shape[2]
-        if canales == 4: img = color.rgba2rgb(img) # Si tiene 4 canales (RGBA), la convertimos a RGB primero. Esto elimina el canal de transparencia.
-        if len(img.shape) == 3 and canales == 3: img = color.rgb2gray(img) # Ahora, si la imagen es RGB (3 canales), la convertimos a escala de grises.
-        return img
+        if canales == 4:
+            img = color.rgba2rgb(img)
+            img = color.rgb2gray(img)
+        elif canales == 3:
+            img = color.rgb2gray(img)
+        elif canales == 2:
+            # Caso de 2 canales (ej: Gris + Alpha), tomamos solo el canal de intensidad
+            img = img[:, :, 0]
+        else:
+            # Para cualquier otro número de canales inusual, intentamos convertir a gris si skimage lo permite
+            # o simplemente tomamos el primer canal como fallback
+            try:
+                img = color.rgb2gray(img)
+            except:
+                img = img[:, :, 0]
+    
     return img
 
 def resize_image_if_needed(img_to_resize, reference_img_shape):
     """Redimensiona img_to_resize a reference_img_shape si no coinciden."""
-    if img_to_resize.shape != reference_img_shape:
-        return transform.resize(img_to_resize, reference_img_shape, anti_aliasing=True)
+    if img_to_resize.shape[:2] != reference_img_shape[:2]:
+        return transform.resize(img_to_resize, reference_img_shape[:2], anti_aliasing=True)
     return img_to_resize
+
+def match_channels(img1, img2):
+    """Verifica que ambas imágenes sean de 1 canal (ya deberían serlo por preprocess_image)."""
+    # Esta función ahora es principalmente para mantener la estructura y reportar ajustes si hicieran falta
+    # Aunque preprocess_image ya asegura 1 canal.
+    return img1, img2, []
 
 def calculate_similarity(img1_processed, img2_processed, algorithm_name):
     """Calcula la similitud/diferencia usando el algoritmo especificado."""
@@ -251,25 +269,30 @@ def main(page: ft.Page):
                 c = img_array.shape[2] if len(img_array.shape) > 2 else 1
                 dims_str = f"Dimensiones: {w}x{h} ({c} canales)"
 
-                print(f"Procesando imagen {img_slot} 1 desde: {file_path}")
+                print(f"Procesando imagen {img_slot} desde: {file_path}")
                 processed_array = preprocess_image(img_array)
+                
+                # Obtener dimensiones del array PROCESADO (1 canal)
+                h, w = processed_array.shape[:2]
+                dims_str = f"Dimensiones: {w}x{h} (1 canal)"
+
                 if img_slot == 1:
                     img1_file_path = file_path
                     app_state["img1_raw"] = img_array
                     app_state["img1_processed"] = processed_array
 
-                    img_view1.src = numpy_array_to_base64_for_display(img_array)
+                    img_view1.src = numpy_array_to_base64_for_display(processed_array)
                     img1_dims_text.value = dims_str
-                    show_status(f"Imagen 1 cargada. {dims_str}", ft.Colors.GREEN)
+                    show_status(f"Imagen 1 cargada y convertida a escala de grises. {dims_str}", ft.Colors.GREEN)
                     print(f"DEBUG: Guardado img1. Shape: {processed_array.shape}")
                 elif img_slot == 2:
                     img2_file_path = file_path
                     app_state["img2_raw"] = img_array
                     app_state["img2_processed"] = processed_array
 
-                    img_view2.src = numpy_array_to_base64_for_display(img_array)
+                    img_view2.src = numpy_array_to_base64_for_display(processed_array)
                     img2_dims_text.value = dims_str
-                    show_status(f"Imagen 2 cargada. {dims_str}", ft.Colors.GREEN)
+                    show_status(f"Imagen 2 cargada y convertida a escala de grises. {dims_str}", ft.Colors.GREEN)
                     print(f"DEBUG: Guardado img2. Shape: {processed_array.shape}")
                 
                 # Limpiar resultados anteriores si se carga una nueva imagen
@@ -572,23 +595,33 @@ def main(page: ft.Page):
             show_status("Por favor, carga ambas imágenes antes de comparar.", ft.Colors.RED)
             return
         
-        # Redimensionar la imagen 2 para que coincida con la imagen 1 SI ES NECESARIO
-        # Esto es importante para la mayoría de los algoritmos de comparación.
-        if img1_proc.shape != img2_proc.shape:
-            show_status(f"Las imágenes tienen tamaños diferentes. Redimensionando la Imagen 2 ({img2_proc.shape}) para que coincida con la Imagen 1 ({img1_proc.shape}).", ft.Colors.AMBER)
-            img2_proc_resized = resize_image_if_needed(img2_proc, img1_proc.shape)
-            if img2_proc_resized is None: # Fallo en el redimensionamiento
-                show_status("Error al redimensionar la imagen 2.", ft.Colors.RED)
-                return
+        all_adjustments = []
+
+        # 1. Ajustar canales primero para que el redimensionamiento sea consistente si es necesario
+        img1_matched, img2_matched, chan_adj = match_channels(img1_proc, img2_proc)
+        all_adjustments.extend(chan_adj)
+
+        # 2. Redimensionar la imagen 2 para que coincida con la imagen 1 SI ES NECESARIO (H x W)
+        if img1_matched.shape[:2] != img2_matched.shape[:2]:
+            all_adjustments.append(f"Imagen 2 redimensionada de {img2_matched.shape[:2]} a {img1_matched.shape[:2]}")
+            img2_final = resize_image_if_needed(img2_matched, img1_matched.shape)
+            img1_final = img1_matched
         else:
-            img2_proc_resized = img2_proc # No necesita redimensionar
+            img1_final = img1_matched
+            img2_final = img2_matched
+
+        # Notificar ajustes
+        if all_adjustments:
+            show_status(f"Ajustes: {'. '.join(all_adjustments)}.", ft.Colors.AMBER)
 
         selected_algorithm = algo_dropdown.value
-        score_val, score_msg = calculate_similarity(img1_proc, img2_proc_resized, selected_algorithm)
+        score_val, score_msg = calculate_similarity(img1_final, img2_final, selected_algorithm)
 
         if score_val is not None:
             result_text.value = score_val
-            show_status(score_msg, ft.Colors.GREEN)
+            # Combinar mensaje de score con ajustes si existen
+            final_status = f"{score_msg}. {' (Se aplicaron ajustes automáticos)' if all_adjustments else ''}"
+            show_status(final_status, ft.Colors.GREEN)
             
             # Definir el path de salida para la imagen de diferencias
             output_dir = os.path.dirname(img2_file_path) if img2_file_path else "."
@@ -596,7 +629,7 @@ def main(page: ft.Page):
             diff_output_path = os.path.join(output_dir, f"diff_{img2_name}.png")
 
             # Generar y mostrar imagen de diferencias
-            diff_b64, saved_path = generate_diff_image_display(img1_proc, img2_proc_resized, diff_output_path)
+            diff_b64, saved_path = generate_diff_image_display(img1_final, img2_final, diff_output_path)
             
             global diff_image_path
             diff_image_path = saved_path
