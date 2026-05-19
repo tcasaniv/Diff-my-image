@@ -7,6 +7,31 @@ import numpy as np
 import base64
 from io import BytesIO
 from PIL import Image as PILImage
+import pathlib
+
+def save_numpy_as_image(img_array, filename):
+    """Guarda un array numpy (procesado) como imagen en el directorio de la app."""
+    try:
+        if img_array is None:
+            return None
+        
+        # Asegurarse de que sea uint8 para PIL
+        if img_array.dtype != np.uint8:
+            if np.issubdtype(img_array.dtype, np.floating):
+                 img_array_u8 = (np.clip(img_array, 0, 1) * 255).astype(np.uint8)
+            else:
+                 img_array_u8 = img_array.astype(np.uint8)
+        else:
+            img_array_u8 = img_array
+
+        pil_img = PILImage.fromarray(img_array_u8)
+        full_path = os.path.join(APP_FILES_DIR, filename)
+        pil_img.save(full_path)
+        return full_path
+    except Exception as e:
+        print(f"Error al guardar imagen {filename}: {e}")
+        return None
+
 import matplotlib
 matplotlib.use('Agg') # Backend no interactivo para matplotlib en Flet
 import matplotlib.pyplot as plt
@@ -29,7 +54,24 @@ ALGORITHMS_MAP = {
 }
 IMAGE_WIDTH = 300
 IMAGE_HEIGHT = 300
-HISTORY_FILE = "history.json"
+
+def get_app_files_dir():
+    """Retorna la ruta del directorio donde se guardarán los archivos del app."""
+    home = os.path.expanduser("~")
+    # En Windows, Linux y macOS usamos el mismo nombre de carpeta en el home del usuario
+    # para cumplir con el requerimiento de "~/Diff-my-image-files"
+    path = os.path.join(home, "Diff-my-image-files")
+    
+    if not os.path.exists(path):
+        try:
+            os.makedirs(path)
+        except Exception as e:
+            print(f"Error al crear el directorio de archivos: {e}")
+            return "." # Fallback al directorio actual si falla
+    return path
+
+APP_FILES_DIR = get_app_files_dir()
+HISTORY_FILE = os.path.join(APP_FILES_DIR, "history.json")
 
 # PLACEHOLDER_IMG_A_COLOR = "https://fakeimg.pl/600x400/1e88e5/ffffff?text=Imagen+A+Original&font=noto&font_size=30"
 PLACEHOLDER_IMG_A_COLOR = "PLACEHOLDER_IMG_A_COLOR.png"
@@ -281,19 +323,27 @@ def main(page: ft.Page):
                     img1_file_path = file_path
                     app_state["img1_raw"] = img_array
                     app_state["img1_processed"] = processed_array
+                    
+                    # Guardar imagen procesada en el directorio de la app
+                    processed_filename = f"processed_1_{os.path.basename(file_path)}"
+                    save_numpy_as_image(processed_array, processed_filename)
 
                     img_view1.src = numpy_array_to_base64_for_display(processed_array)
                     img1_dims_text.value = dims_str
-                    show_status(f"Imagen 1 cargada y convertida a escala de grises. {dims_str}", ft.Colors.GREEN)
+                    show_status(f"Imagen 1 cargada y guardada en {APP_FILES_DIR}. {dims_str}", ft.Colors.GREEN)
                     print(f"DEBUG: Guardado img1. Shape: {processed_array.shape}")
                 elif img_slot == 2:
                     img2_file_path = file_path
                     app_state["img2_raw"] = img_array
                     app_state["img2_processed"] = processed_array
+                    
+                    # Guardar imagen procesada en el directorio de la app
+                    processed_filename = f"processed_2_{os.path.basename(file_path)}"
+                    save_numpy_as_image(processed_array, processed_filename)
 
                     img_view2.src = numpy_array_to_base64_for_display(processed_array)
                     img2_dims_text.value = dims_str
-                    show_status(f"Imagen 2 cargada y convertida a escala de grises. {dims_str}", ft.Colors.GREEN)
+                    show_status(f"Imagen 2 cargada y guardada en {APP_FILES_DIR}. {dims_str}", ft.Colors.GREEN)
                     print(f"DEBUG: Guardado img2. Shape: {processed_array.shape}")
                 
                 # Limpiar resultados anteriores si se carga una nueva imagen
@@ -623,10 +673,9 @@ def main(page: ft.Page):
             final_status = f"{score_msg}. {' (Se aplicaron ajustes automáticos)' if all_adjustments else ''}"
             show_status(final_status, ft.Colors.GREEN)
             
-            # Definir el path de salida para la imagen de diferencias
-            output_dir = os.path.dirname(img2_file_path) if img2_file_path else "."
+            # Definir el path de salida para la imagen de diferencias en el directorio de la app
             img2_name = os.path.splitext(os.path.basename(img2_file_path))[0] if img2_file_path else "untitled"
-            diff_output_path = os.path.join(output_dir, f"diff_{img2_name}.png")
+            diff_output_path = os.path.join(APP_FILES_DIR, f"diff_{img2_name}.png")
 
             # Generar y mostrar imagen de diferencias
             diff_b64, saved_path = generate_diff_image_display(img1_final, img2_final, diff_output_path)
