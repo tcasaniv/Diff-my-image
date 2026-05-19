@@ -399,10 +399,10 @@ def main(page: ft.Page):
         else:
             print("No hay imagen local para mostrar o es un placeholder.")
 
-    def show_alert_dialog(title_text, content_text):
+    def show_alert_dialog(title_text, content):
         dialog = ft.AlertDialog(
             title=ft.Text(title_text),
-            content=ft.Text(content_text),
+            content=content if isinstance(content, ft.Control) else ft.Text(content),
             actions=[ft.TextButton("Cerrar", on_click=lambda _: close_dialog(dialog))],
             actions_alignment=ft.MainAxisAlignment.END,
         )
@@ -414,18 +414,120 @@ def main(page: ft.Page):
         page.update()
 
     def show_about_mse_dialog(e):
-        show_alert_dialog(
-            "Sobre MSE (Mean Squared Error)",
-            "MSE es un método para medir el error promedio al cuadrado entre dos imágenes.\n\n"
-            "Este programa utiliza MSE para comparar imágenes y calcular una medida de diferencia entre ellas."
-        )
+        mse_content = ft.Column([
+            ft.ExpansionTile(
+                title=ft.Text("Concepto", weight=ft.FontWeight.BOLD),
+                expanded=True,
+                controls=[
+                    ft.Container(
+                        padding=ft.padding.all(10),
+                        content=ft.Text("MSE (Mean Squared Error) es un método para medir el error promedio al cuadrado entre dos imágenes. Es una de las métricas más básicas y utilizadas en el procesamiento de señales.")
+                    )
+                ]
+            ),
+            ft.ExpansionTile(
+                title=ft.Text("¿Cómo funciona?", weight=ft.FontWeight.BOLD),
+                controls=[
+                    ft.Container(
+                        padding=ft.padding.all(10),
+                        content=ft.Text("Calcula la diferencia al cuadrado entre cada píxel correspondiente de las dos imágenes y luego promedia esos valores. Un valor de 0 indica que las imágenes son absolutamente idénticas. Al elevar al cuadrado las diferencias, penaliza más los errores grandes que los pequeños.")
+                    )
+                ]
+            ),
+            ft.ExpansionTile(
+                title=ft.Text("Representación Matemática", weight=ft.FontWeight.BOLD),
+                controls=[
+                    ft.Container(
+                        padding=ft.padding.all(10),
+                        content=ft.Column([
+                            ft.Text("Fórmula:", italic=True),
+                            ft.Text("MSE = (1 / (M * N)) * Σ Σ [ I1(i, j) - I2(i, j) ]²", font_family="monospace", weight=ft.FontWeight.W_500),
+                            ft.Text("\nDonde:", weight=ft.FontWeight.BOLD, size=12),
+                            ft.Text("• M, N: Dimensiones de la imagen (ancho y alto).", size=12),
+                            ft.Text("• I1(i, j): Valor del píxel en la posición (i, j) de la Imagen 1.", size=12),
+                            ft.Text("• I2(i, j): Valor del píxel en la posición (i, j) de la Imagen 2.", size=12),
+                            ft.Text("• Σ Σ: Doble sumatoria sobre todas las filas y columnas.", size=12),
+                            ft.Text("• [...]²: El cuadrado asegura que las diferencias sean positivas y penaliza errores grandes.", size=12),
+                        ])
+                    )
+                ]
+            ),
+            ft.ExpansionTile(
+                title=ft.Text("Más información y Referencias", weight=ft.FontWeight.BOLD),
+                controls=[
+                    ft.ListTile(
+                        leading=ft.Icon(ft.Icons.LANGUAGE),
+                        title=ft.Text("Wikipedia: Mean squared error"),
+                        subtitle=ft.Text("Abrir enlace externo"),
+                        on_click=lambda _: page.launch_url("https://en.wikipedia.org/wiki/Mean_squared_error")
+                    ),
+                    ft.Container(
+                        padding=ft.padding.all(10),
+                        content=ft.Text("Nota: MSE es muy sensible a valores atípicos y no siempre refleja fielmente la percepción visual humana, por lo que suele usarse junto a otras métricas.")
+                    )
+                ]
+            )
+        ], tight=True, width=500, scroll=ft.ScrollMode.AUTO)
+        
+        show_alert_dialog("Sobre MSE (Mean Squared Error)", mse_content)
 
     def show_about_ssim_dialog(e):
-        show_alert_dialog(
-            "Sobre SSIM (Structural Similarity Index)",
-            "SSIM es un método para medir la similitud estructural entre dos imágenes.\n\n"
-            "Este programa utiliza SSIM para comparar imágenes y calcular una medida de similitud entre ellas."
-        )
+        ssim_content = ft.Column([
+            ft.ExpansionTile(
+                title=ft.Text("Concepto", weight=ft.FontWeight.BOLD),
+                expanded=True,
+                controls=[
+                    ft.Container(
+                        padding=ft.padding.all(10),
+                        content=ft.Text("SSIM (Structural Similarity Index) es un método que mide la similitud estructural basándose en la percepción humana, diseñado para superar las limitaciones de métricas como el MSE.")
+                    )
+                ]
+            ),
+            ft.ExpansionTile(
+                title=ft.Text("¿Cómo funciona?", weight=ft.FontWeight.BOLD),
+                controls=[
+                    ft.Container(
+                        padding=ft.padding.all(10),
+                        content=ft.Text("A diferencia del MSE, el SSIM considera tres factores clave: luminancia, contraste y estructura. El resultado varía entre -1 y 1, donde 1 significa que las imágenes son estructuralmente idénticas.")
+                    )
+                ]
+            ),
+            ft.ExpansionTile(
+                title=ft.Text("Representación Matemática", weight=ft.FontWeight.BOLD),
+                controls=[
+                    ft.Container(
+                        padding=ft.padding.all(10),
+                        content=ft.Column([
+                            ft.Text("Fórmula (simplificada):", italic=True),
+                            ft.Text("SSIM(x, y) = [ (2μxμy + c1)(2σxy + c2) ] / [ (μx² + μy² + c1)(σx² + σy² + c2) ]", font_family="monospace", weight=ft.FontWeight.W_500),
+                            ft.Text("\nDonde:", weight=ft.FontWeight.BOLD, size=12),
+                            ft.Text("• μx, μy: Medias (luminancia) de las imágenes x e y.", size=12),
+                            ft.Text("• σx², σy²: Varianzas (contraste) de las imágenes x e y.", size=12),
+                            ft.Text("• σxy: Covarianza (estructura) entre las imágenes x e y.", size=12),
+                            ft.Text("• c1, c2: Constantes para evitar divisiones por cero.", size=12),
+                            ft.Text("\nEl índice combina tres comparaciones: Luminancia (l), Contraste (c) y Estructura (s).", size=12, italic=True),
+                        ])
+                    )
+                ]
+            ),
+            ft.ExpansionTile(
+                title=ft.Text("Más información y Referencias", weight=ft.FontWeight.BOLD),
+                controls=[
+                    ft.ListTile(
+                        leading=ft.Icon(ft.Icons.LANGUAGE),
+                        title=ft.Text("Wikipedia: Structural similarity"),
+                        subtitle=ft.Text("Abrir enlace externo"),
+                        on_click=lambda _: page.launch_url("https://en.wikipedia.org/wiki/Structural_similarity")
+                    ),
+                    ft.Container(
+                        padding=ft.padding.all(10),
+                        content=ft.Text("SSIM es el estándar en la industria para evaluar la calidad de imagen y video, ya que se correlaciona mucho mejor con el juicio humano.")
+                    )
+                ]
+            )
+        ], tight=True, width=500, scroll=ft.ScrollMode.AUTO)
+        
+        show_alert_dialog("Sobre SSIM (Structural Similarity Index)", ssim_content)
 
     def show_about_app_dialog(e):
         about_app_dialog = ft.AlertDialog(
