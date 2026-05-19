@@ -241,7 +241,7 @@ def main(page: ft.Page):
     page.vertical_alignment = ft.MainAxisAlignment.START
     page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
     page.theme_mode = ft.ThemeMode.LIGHT # O DARK
-    page.scroll = ft.ScrollMode.AUTO
+    page.scroll = None
 
     # Estado de la aplicación para guardar los datos
     app_state: dict = {
@@ -251,6 +251,7 @@ def main(page: ft.Page):
         "img2_processed": None
     }
 
+    status_text = ft.Text("")
 
     def show_status(message, color=ft.Colors.BLACK):
         status_text.value = message
@@ -585,7 +586,6 @@ def main(page: ft.Page):
     )
 
     result_text = ft.TextField(label="Resultado", read_only=True, multiline=False, expand=True)
-    status_text = ft.Text("")
 
     def compare_images_action(e):
         img1_proc = app_state["img1_processed"]
@@ -662,43 +662,58 @@ def main(page: ft.Page):
     page.add(
         ft.Column(
             [
-                ft.Row(
+                ft.Column(
                     [
-                        ft.Column([
-                            btn_pick1,
-                            ft.Text("Imagen 1", weight=ft.FontWeight.BOLD),
-                            img_view1_clickable,
-                            img1_dims_text
-                            ], horizontal_alignment=ft.CrossAxisAlignment.CENTER),
-                        ft.Column([
-                            btn_pick2,
-                            ft.Text("Imagen 2", weight=ft.FontWeight.BOLD),
-                            img_view2_clickable,
-                            img2_dims_text
-                            ], horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                        ft.Row(
+                            [
+                                ft.Column([
+                                    btn_pick1,
+                                    ft.Text("Imagen 1", weight=ft.FontWeight.BOLD),
+                                    img_view1_clickable,
+                                    img1_dims_text
+                                    ], horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                                ft.Column([
+                                    btn_pick2,
+                                    ft.Text("Imagen 2", weight=ft.FontWeight.BOLD),
+                                    img_view2_clickable,
+                                    img2_dims_text
+                                    ], horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                            ],
+                            alignment=ft.MainAxisAlignment.SPACE_AROUND,
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                            wrap=True
+                        ),
+                        ft.Divider(),
+                        ft.Row(
+                            [algo_dropdown, compare_button],
+                            alignment=ft.MainAxisAlignment.CENTER,
+                            wrap=True
+                        ),
+                        ft.Row(
+                            [result_text, copy_button],
+                            alignment=ft.MainAxisAlignment.CENTER
+                        ),
+                        ft.Divider(),
+                        ft.Text("Imagen de Diferencias", size=18, weight=ft.FontWeight.BOLD),
+                        ft.Container(content=diff_img_view_clickable, alignment=ft.Alignment.CENTER),
                     ],
-                    alignment=ft.MainAxisAlignment.SPACE_AROUND,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                    wrap=True
+                    alignment=ft.MainAxisAlignment.START,
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=15,
+                    scroll=ft.ScrollMode.AUTO,
+                    expand=True,
                 ),
-                ft.Divider(),
-                ft.Row(
-                    [algo_dropdown, compare_button],
-                    alignment=ft.MainAxisAlignment.CENTER,
-                    wrap=True
+                ft.Container(
+                    content=status_text,
+                    padding=ft.padding.symmetric(horizontal=15, vertical=5),
+                    bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.SURFACE),
+                    alignment=ft.Alignment.CENTER_LEFT,
                 ),
-                ft.Row(
-                    [result_text, copy_button],
-                    alignment=ft.MainAxisAlignment.CENTER
-                ),
-                ft.Divider(),
-                ft.Text("Imagen de Diferencias", size=18, weight=ft.FontWeight.BOLD),
-                ft.Container(content=diff_img_view_clickable, alignment=ft.Alignment.CENTER),
-                status_text,
             ],
             alignment=ft.MainAxisAlignment.START,
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            spacing=15,
+            spacing=0,
+            expand=True,
         )
     )
 
