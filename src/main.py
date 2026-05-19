@@ -420,7 +420,7 @@ def main(page: ft.Page):
                 expanded=True,
                 controls=[
                     ft.Container(
-                        padding=ft.padding.all(10),
+                        padding=ft.Padding.all(10),
                         content=ft.Text("MSE (Mean Squared Error) es un método para medir el error promedio al cuadrado entre dos imágenes. Es una de las métricas más básicas y utilizadas en el procesamiento de señales.")
                     )
                 ]
@@ -429,7 +429,7 @@ def main(page: ft.Page):
                 title=ft.Text("¿Cómo funciona?", weight=ft.FontWeight.BOLD),
                 controls=[
                     ft.Container(
-                        padding=ft.padding.all(10),
+                        padding=ft.Padding.all(10),
                         content=ft.Text("Calcula la diferencia al cuadrado entre cada píxel correspondiente de las dos imágenes y luego promedia esos valores. Un valor de 0 indica que las imágenes son absolutamente idénticas. Al elevar al cuadrado las diferencias, penaliza más los errores grandes que los pequeños.")
                     )
                 ]
@@ -438,7 +438,7 @@ def main(page: ft.Page):
                 title=ft.Text("Representación Matemática", weight=ft.FontWeight.BOLD),
                 controls=[
                     ft.Container(
-                        padding=ft.padding.all(10),
+                        padding=ft.Padding.all(10),
                         content=ft.Column([
                             ft.Text("Fórmula:", italic=True),
                             ft.Text("MSE = (1 / (M * N)) * Σ Σ [ I1(i, j) - I2(i, j) ]²", font_family="monospace", weight=ft.FontWeight.W_500),
@@ -462,7 +462,7 @@ def main(page: ft.Page):
                         on_click=lambda _: page.launch_url("https://en.wikipedia.org/wiki/Mean_squared_error")
                     ),
                     ft.Container(
-                        padding=ft.padding.all(10),
+                        padding=ft.Padding.all(10),
                         content=ft.Text("Nota: MSE es muy sensible a valores atípicos y no siempre refleja fielmente la percepción visual humana, por lo que suele usarse junto a otras métricas.")
                     )
                 ]
@@ -478,7 +478,7 @@ def main(page: ft.Page):
                 expanded=True,
                 controls=[
                     ft.Container(
-                        padding=ft.padding.all(10),
+                        padding=ft.Padding.all(10),
                         content=ft.Text("SSIM (Structural Similarity Index) es un método que mide la similitud estructural basándose en la percepción humana, diseñado para superar las limitaciones de métricas como el MSE.")
                     )
                 ]
@@ -487,7 +487,7 @@ def main(page: ft.Page):
                 title=ft.Text("¿Cómo funciona?", weight=ft.FontWeight.BOLD),
                 controls=[
                     ft.Container(
-                        padding=ft.padding.all(10),
+                        padding=ft.Padding.all(10),
                         content=ft.Text("A diferencia del MSE, el SSIM considera tres factores clave: luminancia, contraste y estructura. El resultado varía entre -1 y 1, donde 1 significa que las imágenes son estructuralmente idénticas.")
                     )
                 ]
@@ -496,7 +496,7 @@ def main(page: ft.Page):
                 title=ft.Text("Representación Matemática", weight=ft.FontWeight.BOLD),
                 controls=[
                     ft.Container(
-                        padding=ft.padding.all(10),
+                        padding=ft.Padding.all(10),
                         content=ft.Column([
                             ft.Text("Fórmula (simplificada):", italic=True),
                             ft.Text("SSIM(x, y) = [ (2μxμy + c1)(2σxy + c2) ] / [ (μx² + μy² + c1)(σx² + σy² + c2) ]", font_family="monospace", weight=ft.FontWeight.W_500),
@@ -520,7 +520,7 @@ def main(page: ft.Page):
                         on_click=lambda _: page.launch_url("https://en.wikipedia.org/wiki/Structural_similarity")
                     ),
                     ft.Container(
-                        padding=ft.padding.all(10),
+                        padding=ft.Padding.all(10),
                         content=ft.Text("SSIM es el estándar en la industria para evaluar la calidad de imagen y video, ya que se correlaciona mucho mejor con el juicio humano.")
                     )
                 ]
@@ -709,8 +709,8 @@ def main(page: ft.Page):
 
         export_buttons = ft.Row(
             [
-                ft.ElevatedButton("Exportar CSV", icon=ft.Icons.DESCRIPTION, on_click=export_csv),
-                ft.ElevatedButton("Exportar Markdown", icon=ft.Icons.TABLE_CHART, on_click=export_markdown),
+                ft.Button("Exportar CSV", icon=ft.Icons.DESCRIPTION, on_click=export_csv),
+                ft.Button("Exportar Markdown", icon=ft.Icons.TABLE_CHART, on_click=export_markdown),
             ],
             alignment=ft.MainAxisAlignment.START,
         )
@@ -895,7 +895,7 @@ def main(page: ft.Page):
                         ft.Divider(),
                         ft.Text("Imagen de Diferencias", size=18, weight=ft.FontWeight.BOLD),
                         ft.Container(content=diff_img_view_clickable, alignment=ft.Alignment.CENTER),
-                        ft.ElevatedButton(
+                        ft.Button(
                             "Abrir carpeta de salida",
                             icon=ft.Icons.FOLDER_OPEN,
                             on_click=lambda _: open_file_with_default_program(APP_FILES_DIR)
@@ -908,7 +908,7 @@ def main(page: ft.Page):
                 ),
                 ft.Container(
                     content=status_text,
-                    padding=ft.padding.symmetric(horizontal=15, vertical=5),
+                    padding=ft.Padding.symmetric(horizontal=15, vertical=5),
                     bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.SURFACE),
                     alignment=ft.Alignment.CENTER_LEFT,
                 ),
