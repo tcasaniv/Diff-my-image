@@ -82,6 +82,8 @@ PLACEHOLDER_PENDING = "PLACEHOLDER_PENDING.png"
 
 img1_file_path = None
 img2_file_path = None
+img1_proc_path = None
+img2_proc_path = None
 diff_image_path = None
 
 # --- Funciones de Lógica de Imagen ---
@@ -255,7 +257,7 @@ def save_history(history):
     except Exception as e:
         print(f"Error al guardar historial: {e}")
 
-def add_to_history(algorithm, result, img1_path, img2_path, diff_path):
+def add_to_history(algorithm, result, img1_path, img2_path, diff_path, img1_proc_path=None, img2_proc_path=None):
     history = load_history()
     new_entry = {
         "datetime": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -263,6 +265,8 @@ def add_to_history(algorithm, result, img1_path, img2_path, diff_path):
         "result": result,
         "img1": img1_path,
         "img2": img2_path,
+        "img1_proc": img1_proc_path,
+        "img2_proc": img2_proc_path,
         "diff": diff_path
     }
     history.insert(0, new_entry) # Agregar al inicio
@@ -326,7 +330,8 @@ def main(page: ft.Page):
                     
                     # Guardar imagen procesada en el directorio de la app
                     processed_filename = f"processed_1_{os.path.basename(file_path)}"
-                    save_numpy_as_image(processed_array, processed_filename)
+                    global img1_proc_path
+                    img1_proc_path = save_numpy_as_image(processed_array, processed_filename)
 
                     img_view1.src = numpy_array_to_base64_for_display(processed_array)
                     img1_dims_text.value = dims_str
@@ -339,7 +344,8 @@ def main(page: ft.Page):
                     
                     # Guardar imagen procesada en el directorio de la app
                     processed_filename = f"processed_2_{os.path.basename(file_path)}"
-                    save_numpy_as_image(processed_array, processed_filename)
+                    global img2_proc_path
+                    img2_proc_path = save_numpy_as_image(processed_array, processed_filename)
 
                     img_view2.src = numpy_array_to_base64_for_display(processed_array)
                     img2_dims_text.value = dims_str
@@ -468,6 +474,47 @@ def main(page: ft.Page):
             
             return filtered
 
+        def restore_comparison(entry):
+            try:
+                nonlocal history_dialog
+                global img1_file_path, img2_file_path, img1_proc_path, img2_proc_path, diff_image_path
+                
+                # 1. Cargar rutas de archivos originales y procesados
+                img1_file_path = entry.get("img1")
+                img2_file_path = entry.get("img2")
+                img1_proc_path = entry.get("img1_proc")
+                img2_proc_path = entry.get("img2_proc")
+                diff_image_path = entry.get("diff")
+
+                # 2. Cargar imágenes en app_state y UI
+                if img1_proc_path and os.path.exists(img1_proc_path):
+                    proc1 = skimage_io.imread(img1_proc_path)
+                    app_state["img1_processed"] = proc1
+                    img_view1.src = numpy_array_to_base64_for_display(proc1)
+                    h, w = proc1.shape[:2]
+                    img1_dims_text.value = f"Dimensiones: {w}x{h} (Restaurado)"
+                
+                if img2_proc_path and os.path.exists(img2_proc_path):
+                    proc2 = skimage_io.imread(img2_proc_path)
+                    app_state["img2_processed"] = proc2
+                    img_view2.src = numpy_array_to_base64_for_display(proc2)
+                    h, w = proc2.shape[:2]
+                    img2_dims_text.value = f"Dimensiones: {w}x{h} (Restaurado)"
+                
+                if diff_image_path and os.path.exists(diff_image_path):
+                    diff_img = skimage_io.imread(diff_image_path)
+                    diff_img_view.src = numpy_array_to_base64_for_display(diff_img)
+                
+                # 3. Restaurar algoritmo y resultado
+                algo_dropdown.value = entry.get("algorithm", DEFAULT_ALGORITHM)
+                result_text.value = entry.get("result", "")
+                
+                show_status(f"Comparación del {entry['datetime']} restaurada.", ft.Colors.GREEN)
+                close_dialog(history_dialog)
+                page.update()
+            except Exception as ex:
+                show_status(f"Error al restaurar: {ex}", ft.Colors.RED)
+
         def refresh_history_table():
             display_history = get_filtered_and_sorted_history()
             rows = []
@@ -481,6 +528,7 @@ def main(page: ft.Page):
                             ft.DataCell(
                                 ft.Row(
                                     [
+                                        ft.IconButton(ft.Icons.RESTORE, tooltip="Restaurar", on_click=lambda e, ent=entry: restore_comparison(ent)),
                                         ft.IconButton(ft.Icons.IMAGE_OUTLINED, tooltip="Imagen 1", on_click=lambda e, path=entry["img1"]: open_image_in_viewer(e, path)),
                                         ft.IconButton(ft.Icons.IMAGE_OUTLINED, tooltip="Imagen 2", on_click=lambda e, path=entry["img2"]: open_image_in_viewer(e, path)),
                                         ft.IconButton(ft.Icons.DIFFERENCE, tooltip="Diferencias", on_click=lambda e, path=entry["diff"]: open_image_in_viewer(e, path)),
@@ -686,7 +734,7 @@ def main(page: ft.Page):
             if diff_b64:
                 diff_img_view.src = diff_b64
                 # Registrar en el historial
-                add_to_history(selected_algorithm, score_val, img1_file_path, img2_file_path, diff_image_path)
+                add_to_history(selected_algorithm, score_val, img1_file_path, img2_file_path, diff_image_path, img1_proc_path, img2_proc_path)
             else:
                 diff_img_view.src = PLACEHOLDER_PENDING # Limpiar si falla
                 show_status(f"{score_msg}. No se pudo generar imagen de diferencias.", ft.Colors.ORANGE)
@@ -745,9 +793,13 @@ def main(page: ft.Page):
                         ft.Divider(),
                         ft.Text("Imagen de Diferencias", size=18, weight=ft.FontWeight.BOLD),
                         ft.Container(content=diff_img_view_clickable, alignment=ft.Alignment.CENTER),
-                    ],
-                    alignment=ft.MainAxisAlignment.START,
-                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                        ft.ElevatedButton(
+                            "Abrir carpeta de salida",
+                            icon=ft.Icons.FOLDER_OPEN,
+                            on_click=lambda _: open_file_with_default_program(APP_FILES_DIR)
+                        ),
+                        ],
+                        alignment=ft.MainAxisAlignment.START,                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                     spacing=15,
                     scroll=ft.ScrollMode.AUTO,
                     expand=True,
