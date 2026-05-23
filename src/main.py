@@ -72,6 +72,7 @@ def get_app_files_dir():
 
 APP_FILES_DIR = get_app_files_dir()
 HISTORY_FILE = os.path.join(APP_FILES_DIR, "history.json")
+THEME_FILE = os.path.join(APP_FILES_DIR, "theme_preference.json")
 
 # PLACEHOLDER_IMG_A_COLOR = "https://fakeimg.pl/600x400/1e88e5/ffffff?text=Imagen+A+Original&font=noto&font_size=30"
 PLACEHOLDER_IMG_A_COLOR = "PLACEHOLDER_IMG_A_COLOR.png"
@@ -250,6 +251,60 @@ def load_history():
             return []
     return []
 
+# --- Funciones de Tema ---
+
+def detect_system_theme():
+    """Detecta el tema del sistema (LIGHT o DARK)."""
+    try:
+        if platform.system() == 'Windows':
+            import winreg
+            registry_path = r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+            registry_key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, registry_path)
+            value, _ = winreg.QueryValueEx(registry_key, 'AppsUseLightTheme')
+            return ft.ThemeMode.LIGHT if value == 1 else ft.ThemeMode.DARK
+        elif platform.system() == 'Darwin':  # macOS
+            import subprocess
+            result = subprocess.run(['defaults', 'read', '-g', 'AppleInterfaceStyle'], 
+                                  capture_output=True, text=True)
+            return ft.ThemeMode.DARK if 'Dark' in result.stdout else ft.ThemeMode.LIGHT
+        else:  # Linux
+            # En Linux, intentamos detectar via variables de entorno o configuración
+            gtk_theme = os.environ.get('GTK_THEME', '').lower()
+            if 'dark' in gtk_theme:
+                return ft.ThemeMode.DARK
+            return ft.ThemeMode.LIGHT
+    except Exception as e:
+        print(f"Error al detectar tema del sistema: {e}")
+        return ft.ThemeMode.LIGHT  # Default a claro
+
+def load_theme_preference():
+    """Carga la preferencia de tema guardada, o detecta del sistema."""
+    if os.path.exists(THEME_FILE):
+        try:
+            with open(THEME_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                theme_str = data.get("theme_mode", "auto")
+                if theme_str == "light":
+                    return ft.ThemeMode.LIGHT
+                elif theme_str == "dark":
+                    return ft.ThemeMode.DARK
+                else:  # "auto"
+                    return detect_system_theme()
+        except Exception as e:
+            print(f"Error al cargar preferencia de tema: {e}")
+    
+    # Si no hay archivo o hay error, detectar del sistema
+    return detect_system_theme()
+
+def save_theme_preference(theme_mode: ft.ThemeMode):
+    """Guarda la preferencia de tema."""
+    try:
+        theme_str = "light" if theme_mode == ft.ThemeMode.LIGHT else "dark"
+        with open(THEME_FILE, "w", encoding="utf-8") as f:
+            json.dump({"theme_mode": theme_str}, f, indent=4, ensure_ascii=False)
+    except Exception as e:
+        print(f"Error al guardar preferencia de tema: {e}")
+
 def save_history(history):
     try:
         with open(HISTORY_FILE, "w", encoding="utf-8") as f:
@@ -286,7 +341,9 @@ def main(page: ft.Page):
     page.title = APP_TITLE
     page.vertical_alignment = ft.MainAxisAlignment.START
     page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
-    page.theme_mode = ft.ThemeMode.LIGHT # O DARK
+    # Cargar tema guardado o detectar del sistema
+    current_theme = load_theme_preference()
+    page.theme_mode = current_theme
     page.scroll = None
 
     # Estado de la aplicación para guardar los datos
@@ -745,6 +802,19 @@ def main(page: ft.Page):
         page.show_dialog(history_dialog)
         refresh_history_table()
 
+    def toggle_theme(e):
+        """Cambia entre tema claro y oscuro."""
+        nonlocal current_theme
+        if current_theme == ft.ThemeMode.LIGHT:
+            current_theme = ft.ThemeMode.DARK
+        else:
+            current_theme = ft.ThemeMode.LIGHT
+        
+        page.theme_mode = current_theme
+        save_theme_preference(current_theme)
+        page.update()
+        show_status(f"Tema cambiado a {'Oscuro' if current_theme == ft.ThemeMode.DARK else 'Claro'}", ft.Colors.GREEN)
+
     app_bar = ft.AppBar(
             title=ft.Text(f"{APP_TITLE}", size=24, weight=ft.FontWeight.BOLD),
             center_title=False,
@@ -752,6 +822,13 @@ def main(page: ft.Page):
             actions=[
                 ft.PopupMenuButton(
                     items=[
+                        ft.PopupMenuItem(
+                            content=ft.Row([
+                                ft.Icon(ft.Icons.BRIGHTNESS_4),
+                                ft.Text("Tema Oscuro/Claro")
+                            ]),
+                            on_click=toggle_theme
+                        ),
                         ft.PopupMenuItem(content=ft.Text("Historial"), on_click=show_history_dialog),
                         ft.PopupMenuItem(content=ft.Text("Sobre SSIM"), on_click=show_about_ssim_dialog),
                         ft.PopupMenuItem(content=ft.Text("Sobre MSE"), on_click=show_about_mse_dialog),
