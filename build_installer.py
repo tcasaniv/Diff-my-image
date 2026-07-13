@@ -54,8 +54,9 @@ def create_nsis_script(version):
     
     # Configurar texto de bienvenida simplificado
     welcome_text = (
-        "Este asistente le guiará durante la instalación de Diff my image.$\\r$\\n$\\r$\\n"
-        "Se recomienda cerrar todas las demás aplicaciones antes de iniciar la instalación."
+        "Diff my image es una herramienta de software con interfaz grafica que permite comparar imagenes y obtener de forma visual y precisa su porcentaje de similitud.$\\r$\\n$\\r$\\n"
+        "Este asistente le guiará durante la instalacion del programa.$\\r$\\n$\\r$\\n"
+        "Se recomienda cerrar todas las demas aplicaciones antes de continuar."
     )
     
     nsis_script_content = f"""
