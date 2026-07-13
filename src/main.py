@@ -1,16 +1,17 @@
 import flet as ft
-from skimage import io as skimage_io, color, transform
-from skimage.util import img_as_float
-from skimage.metrics import structural_similarity as ssim_metric
-from skimage.metrics import mean_squared_error as mse_metric
-import numpy as np
-import base64
-from io import BytesIO
-from PIL import Image as PILImage
+import os
+import platform
+import subprocess
+import json
+import csv
+import io
 import pathlib
+from datetime import datetime
 
 def save_numpy_as_image(img_array, filename):
     """Guarda un array numpy (procesado) como imagen en el directorio de la app."""
+    import numpy as np
+    from PIL import Image as PILImage
     try:
         if img_array is None:
             return None
@@ -32,25 +33,14 @@ def save_numpy_as_image(img_array, filename):
         print(f"Error al guardar imagen {filename}: {e}")
         return None
 
-import matplotlib
-matplotlib.use('Agg') # Backend no interactivo para matplotlib en Flet
-import matplotlib.pyplot as plt
-import os
-import platform
-import subprocess
-import json
-import csv
-import io
-from datetime import datetime
-
 VERSION_APP="v1.1.0"
 
 # --- Constantes y Configuración ---
 APP_TITLE = "Diff my image | Comparador de Imágenes"
 DEFAULT_ALGORITHM = "SSIM"
 ALGORITHMS_MAP = {
-    "SSIM": ssim_metric,
-    "MSE": mse_metric
+    "SSIM": None,
+    "MSE": None
 }
 IMAGE_WIDTH = 300
 IMAGE_HEIGHT = 300
@@ -89,8 +79,11 @@ diff_image_path = None
 
 # --- Funciones de Lógica de Imagen ---
 
-def preprocess_image(image_array: np.ndarray) -> np.ndarray:
+def preprocess_image(image_array):
     """Convierte la imagen a float y escala de grises (1 canal) inmediatamente al cargar."""
+    import numpy as np
+    from skimage.util import img_as_float
+    from skimage import color
     print("Iniciando preprocesamiento...")
     if image_array is None: return None
     img = img_as_float(image_array)
@@ -118,6 +111,7 @@ def preprocess_image(image_array: np.ndarray) -> np.ndarray:
 def resize_image_if_needed(img_to_resize, reference_img_shape):
     """Redimensiona img_to_resize a reference_img_shape si no coinciden."""
     if img_to_resize.shape[:2] != reference_img_shape[:2]:
+        from skimage import transform
         return transform.resize(img_to_resize, reference_img_shape[:2], anti_aliasing=True)
     return img_to_resize
 
@@ -132,28 +126,36 @@ def calculate_similarity(img1_processed, img2_processed, algorithm_name):
     if img1_processed is None or img2_processed is None:
         return None, "Error: Una o ambas imágenes no están cargadas."
 
-    algo_func = ALGORITHMS_MAP.get(algorithm_name)
-    if not algo_func:
-        return None, f"Error: Algoritmo '{algorithm_name}' no reconocido."
-
     try:
         if algorithm_name == "SSIM":
+            from skimage.metrics import structural_similarity as ssim_metric
             # Para SSIM, el data_range es importante. Nuestras imágenes son float [0,1]
-            score = algo_func(img1_processed, img2_processed, data_range=1.0)
+            score = ssim_metric(img1_processed, img2_processed, data_range=1.0)
             # SSIM: más alto es más similar (0 a 1)
             return f"{score:.4f}", f"Índice de Similitud Estructural (SSIM): {score:.4f}"
         elif algorithm_name == "MSE":
-            score = algo_func(img1_processed, img2_processed)
+            from skimage.metrics import mean_squared_error as mse_metric
+            score = mse_metric(img1_processed, img2_processed)
             # MSE: más bajo es más similar (0 es idéntico)
             return f"{score:.4f}", f"Error Cuadrático Medio (MSE): {score:.4f}"
+        else:
+            return None, f"Error: Algoritmo '{algorithm_name}' no reconocido."
     except ValueError as e:
         return None, f"Error al calcular: {e}. Asegúrate de que las imágenes tengan dimensiones compatibles. (Shapes: Img1={img1_processed.shape}, Img2={img2_processed.shape})"
-    return None, "Error desconocido durante el cálculo."
+    except Exception as e:
+        return None, f"Error desconocido durante el cálculo: {e}"
 
 def generate_diff_image_display(img1_processed, img2_processed, output_path=None):
     """Genera una imagen de diferencias visuales, la guarda y devuelve como base64 y su path."""
     if img1_processed is None or img2_processed is None:
         return None, None
+
+    import numpy as np
+    import base64
+    from io import BytesIO
+    import matplotlib
+    matplotlib.use('Agg') # Backend no interactivo para matplotlib en Flet
+    import matplotlib.pyplot as plt
 
     h, w = img1_processed.shape[:2]
 
@@ -366,6 +368,7 @@ def main(page: ft.Page):
             file_path = files[0].path
             try:
                 global img1_file_path, img2_file_path
+                from skimage import io as skimage_io
                 img_array = skimage_io.imread(file_path)
                 
                 # Obtener dimensiones
@@ -423,6 +426,11 @@ def main(page: ft.Page):
         if img_array is None:
             return ""
         
+        import numpy as np
+        from PIL import Image as PILImage
+        from io import BytesIO
+        import base64
+
         # Asegurarse de que sea uint8 para PIL
         if img_array.dtype != np.uint8:
             if np.issubdtype(img_array.dtype, np.floating): # Si es flotante (como de img_as_float)
@@ -637,6 +645,7 @@ def main(page: ft.Page):
             try:
                 nonlocal history_dialog
                 global img1_file_path, img2_file_path, img1_proc_path, img2_proc_path, diff_image_path
+                from skimage import io as skimage_io
                 
                 # 1. Cargar rutas de archivos originales y procesados
                 img1_file_path = entry.get("img1")
