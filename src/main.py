@@ -8,6 +8,32 @@ import io
 import pathlib
 from datetime import datetime
 
+def get_version():
+    """Obtiene la versión del archivo pyproject.toml (Single Source of Truth) o fallback."""
+    # Intentar buscar pyproject.toml subiendo niveles (útil en modo desarrollo)
+    curr_dir = os.path.dirname(os.path.abspath(__file__))
+    for _ in range(3):
+        pyproject_path = os.path.join(curr_dir, "pyproject.toml")
+        if os.path.exists(pyproject_path):
+            try:
+                with open(pyproject_path, "r", encoding="utf-8") as f:
+                    for line in f:
+                        if line.strip().startswith("version"):
+                            parts = line.split("=")
+                            if len(parts) > 1:
+                                return "v" + parts[1].strip().strip('"').strip("'")
+            except Exception:
+                pass
+        curr_dir = os.path.dirname(curr_dir)
+    
+    # Fallback si está congelado/empaquetado
+    # El instalador o el proceso de build puede escribir la versión si se prefiere,
+    # pero mantendremos un valor base actualizable.
+    return "v1.1.1"
+
+VERSION_APP = get_version()
+
+
 def save_numpy_as_image(img_array, filename):
     """Guarda un array numpy (procesado) como imagen en el directorio de la app."""
     import numpy as np
@@ -32,8 +58,6 @@ def save_numpy_as_image(img_array, filename):
     except Exception as e:
         print(f"Error al guardar imagen {filename}: {e}")
         return None
-
-VERSION_APP="v1.1.0"
 
 # --- Constantes y Configuración ---
 APP_TITLE = "Diff my image | Comparador de Imágenes"
