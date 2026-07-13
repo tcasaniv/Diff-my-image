@@ -5,6 +5,18 @@ set "VENV_DIR=venv"
 set "ACTIVATE_SCRIPT=%VENV_DIR%\Scripts\activate.bat"
 set "BUILD_DIR=build\windows"
 
+rem Configurar Python para usar UTF-8 y evitar errores de codificacion
+set PYTHONUTF8=1
+set PYTHONIOENCODING=UTF-8
+
+rem Verificar si Flutter esta en el PATH
+where flutter >nul 2>nul
+if errorlevel 1 (
+    echo [!] Advertencia: No se encontro el comando 'flutter' en el PATH.
+    echo     Asegurate de tener Flutter instalado y configurado en tu variable de entorno PATH
+    echo     para que la compilacion de Flet se realice correctamente.
+)
+
 rem 1. Crear entorno virtual si no existe
 if not exist "%ACTIVATE_SCRIPT%" (
     echo Entorno virtual no encontrado. Creando entorno en %VENV_DIR%...
@@ -38,7 +50,17 @@ echo --------------------------------------------------
 echo Iniciando compilacion (flet build windows)...
 echo --------------------------------------------------
 
+rem Mover temporalmente icon.icns fuera de src para evitar error en Windows
+if exist "src\assets\icon.icns" (
+    move "src\assets\icon.icns" ".\icon.icns.bak"
+)
+
 flet build windows
+
+rem Restaurar icon.icns si fue movido
+if exist ".\icon.icns.bak" (
+    move ".\icon.icns.bak" "src\assets\icon.icns"
+)
 
 if errorlevel 1 (
     echo.
