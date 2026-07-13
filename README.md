@@ -1,6 +1,20 @@
 # Diff-my-image
 Herramienta de software con interfaz gráfica para comparar imágenes y obtener porcentaje de similitud.
 
+<p align="center">
+  <a href="https://tcasaniv.github.io/diff-my-image-web/">
+    <img src="https://img.shields.io/badge/Sitio_Web-tcasaniv.github.io-blue?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Sitio Web">
+  </a>  
+  <a href="https://github.com/tcasaniv/Diff-my-image/releases/download/v1.1.1/Diff-my-image_Setup.exe">
+    <img src="https://img.shields.io/badge/Descargar_para_Windows-v1.0.2-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Descargar para Windows">
+  </a>
+  <br><br>
+  <span>
+    🐧 <b>Linux</b> & 🍎 <b>macOS</b>: Compatibles mediante ejecución desde el código fuente (ver <a href="#configuraci%C3%B3n-entorno-de-desarrollo-python">Instrucciones de configuración</a>). Próximamente se añadirán instaladores dedicados.
+  </span>
+</p>
+
+---
 - [Diff-my-image](#diff-my-image)
   - [Configuración entorno de desarrollo Python](#configuración-entorno-de-desarrollo-python)
   - [Iniciar Diff-my-image con GUI (desarrollo)](#iniciar-diff-my-image-con-gui-desarrollo)
